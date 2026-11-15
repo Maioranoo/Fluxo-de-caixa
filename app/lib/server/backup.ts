@@ -1,0 +1,159 @@
+import { getTableConfig } from "drizzle-orm/sqlite-core";
+import * as schema from "../../../db/schema.ts";
+
+// Explicit registry: never silently omit a new application table.
+const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits];
+export const BACKUP_TABLES = tables.map(table => {
+  const config = getTableConfig(table);
+  return { name: config.name, columns: config.columns.map(c => ({ name: c.name, integer: c.getSQLType() === "integer", required: c.notNull })) };
+});
+export const BACKUP_MAX_ROWS = 20_000;
+export const BACKUP_MAX_BYTES = 1024 * 1024;
+type Cell = string | null;
+type Rows = Cell[][];
+type Snapshot = { rows: Record<string, Rows>; columnOrder: Record<string, string[]>; definitions: Rows; info: Record<string, Rows>; sequences: Rows; unknown: string[] };
+export type Backup = { format: "financas-familia-backup"; version: 1; schemaVersion: 7; createdAt: string; snapshot: Snapshot; counts: Record<string, number>; tableHashes: Record<string, string>; schemaHash: string; integrity: string };
+export type BackupDatabase = {
+  prepare(sql: string): { bind(...values: (string | number | null)[]): { run(): Promise<unknown> }; first<T>(): Promise<T | null> };
+  batch(statements: unknown[]): Promise<unknown[]>;
+};
+export class BackupError extends Error {
+  status: number;
+  constructor(message: string, status = 422) { super(message); this.status = status; }
+}
+const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
+export async function backupHash(value: unknown) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+}
+
+// All counts, schema metadata, sequences and data come from ONE SQLite statement.
+// Counts guard row volume before aggregation. No independent paginated reads.
+export function backupSnapshotSql() {
+  const names = BACKUP_TABLES.map(t => literal(t.name)).join(",");
+  const counts = BACKUP_TABLES.map(t => `(SELECT count(*) FROM ${quote(t.name)})`).join("+");
+  // Conservative UTF-8/JSON escaping bound, evaluated before JSON aggregation.
+  const bytes = BACKUP_TABLES.map(t => `(SELECT coalesce(sum(32+${t.columns.map(c => `6*coalesce(length(CAST(${quote(c.name)} AS BLOB)),4)+4`).join("+")}),0) FROM ${quote(t.name)})`).join("+");
+  const rows = BACKUP_TABLES.map(t => `${literal(t.name)},json((SELECT coalesce(json_group_array(json_array(${t.columns.map(c => c.integer ? `CAST(${quote(c.name)} AS TEXT)` : quote(c.name)).join(",")})), '[]') FROM (SELECT * FROM ${quote(t.name)} ORDER BY ${t.columns.map(c => quote(c.name)).join(",")})))`).join(",");
+  const info = BACKUP_TABLES.map(t => `${literal(t.name)},json((SELECT json_group_array(json_array(name,type,CAST("notnull" AS TEXT),dflt_value,CAST(pk AS TEXT))) FROM pragma_table_info(${literal(t.name)})))`).join(",");
+  const columnOrder = BACKUP_TABLES.map(t => `${literal(t.name)},json_array(${t.columns.map(c => literal(c.name)).join(",")})`).join(",");
+  return `WITH volume AS (SELECT ${counts} AS n, ${bytes} AS bytes), snapshot AS (
+    SELECT CASE WHEN n <= ${BACKUP_MAX_ROWS} AND bytes <= ${BACKUP_MAX_BYTES - 65536} THEN json_object(
+      'rows',json_object(${rows}),
+      'columnOrder',json_object(${columnOrder}),
+      'definitions',json((SELECT coalesce(json_group_array(json_array(type,name,tbl_name,sql)),'[]') FROM (SELECT type,name,tbl_name,sql FROM sqlite_master WHERE tbl_name IN (${names}) ORDER BY type,name))),
+      'info',json_object(${info}),
+      'sequences',json((SELECT coalesce(json_group_array(json_array(name,CAST(seq AS TEXT))),'[]') FROM (SELECT name,seq FROM sqlite_sequence WHERE name IN (${names}) ORDER BY name))),
+      'unknown',json((SELECT coalesce(json_group_array(name),'[]') FROM sqlite_master WHERE type='table' AND name NOT IN (${names},'d1_migrations','__drizzle_migrations') AND substr(name,1,7) <> 'sqlite_' AND substr(name,1,4) <> '_cf_'))
+    ) ELSE NULL END AS payload FROM volume)
+    SELECT CASE WHEN length(CAST(payload AS BLOB)) <= ${BACKUP_MAX_BYTES} THEN payload ELSE NULL END AS payload FROM snapshot`;
+}
+
+async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
+  const result = await db.prepare(backupSnapshotSql()).first<{ payload: string | null }>();
+  if (!result?.payload || new TextEncoder().encode(result.payload).byteLength > BACKUP_MAX_BYTES) throw new BackupError("O banco excede o limite seguro deste exportador. Nenhum backup parcial foi gerado.", 413);
+  return JSON.parse(result.payload) as Snapshot;
+}
+
+function validateSnapshot(snapshot: Snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupError("Schema desconhecido ou backup incompatível.");
+  if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(BACKUP_TABLES.map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
+  let count = 0;
+  const indexed = new Map<string, Map<string, Record<string, Cell>>>();
+  for (const table of BACKUP_TABLES) {
+    if (JSON.stringify(snapshot.columnOrder?.[table.name]) !== JSON.stringify(table.columns.map(c => c.name))) throw new BackupError("Ordem de colunas incompatível.");
+    const info = snapshot.info[table.name];
+    if (!Array.isArray(info) || info.length !== table.columns.length || table.columns.some(c => !info.some(i => i[0] === c.name && (String(i[1]).toLowerCase() === "integer") === c.integer))) throw new BackupError("Colunas incompatíveis com esta versão.");
+    const rows = snapshot.rows[table.name];
+    if (!Array.isArray(rows)) throw new BackupError("Tabela inválida.");
+    count += rows.length;
+    const index = new Map<string, Record<string, Cell>>();
+    for (const row of rows) {
+      if (!Array.isArray(row) || row.length !== table.columns.length) throw new BackupError("Registro inválido.");
+      const record: Record<string, Cell> = {};
+      table.columns.forEach((c, n) => {
+        const value = row[n];
+        if (value !== null && typeof value !== "string" || value === null && c.required) throw new BackupError("Tipo ou nulabilidade inválida.");
+        if (c.integer && value !== null && (value.length > 20 || !/^-?(0|[1-9]\d*)$/.test(value) || BigInt(value) < -(2n ** 63n) || BigInt(value) >= 2n ** 63n)) throw new BackupError("Inteiro inválido.");
+        record[c.name] = value;
+      });
+      const key = record.id ?? (table.name === "import_batch_categories" ? `${record.import_batch_id}:${record.category_id}` : record.bucket_key);
+      if (key == null || index.has(key)) throw new BackupError("Identificador duplicado ou ausente.");
+      index.set(key, record);
+    }
+    indexed.set(table.name, index);
+  }
+  if (count > BACKUP_MAX_ROWS) throw new BackupError("Quantidade de registros excedida.");
+  const refs: [string, string, string][] = [
+    ["household_members", "household_id", "households"], ["categories", "household_id", "households"], ["payment_methods", "household_id", "households"],
+    ["import_batches", "household_id", "households"], ["import_batches", "imported_by_member_id", "household_members"],
+    ["category_rules", "household_id", "households"], ["category_rules", "category_id", "categories"],
+    ["import_batch_categories", "import_batch_id", "import_batches"], ["import_batch_categories", "category_id", "categories"],
+    ["expenses", "household_id", "households"], ["expenses", "category_id", "categories"], ["expenses", "import_batch_id", "import_batches"],
+    ["incomes", "household_id", "households"], ["incomes", "category_id", "categories"],
+  ];
+  for (const [table, column, parent] of refs) for (const record of indexed.get(table)!.values()) {
+    if (record[column] === null) continue;
+    const target = indexed.get(parent)!.get(record[column]!);
+    if (!target) throw new BackupError("Relacionamento ausente.");
+    if (record.household_id != null && target.household_id != null && record.household_id !== target.household_id) throw new BackupError("Relacionamento entre famílias incompatível.");
+  }
+  for (const pair of indexed.get("import_batch_categories")!.values()) {
+    if (indexed.get("import_batches")!.get(pair.import_batch_id!)!.household_id !== indexed.get("categories")!.get(pair.category_id!)!.household_id) throw new BackupError("Relacionamento entre famílias incompatível.");
+  }
+  const sequences = new Set<string>();
+  for (const pair of snapshot.sequences) {
+    if (pair.length !== 2 || !BACKUP_TABLES.some(t => t.name === pair[0]) || sequences.has(pair[0]!) || !/^\d+$/.test(pair[1] ?? "") || BigInt(pair[1]!) >= 2n ** 63n) throw new BackupError("Sequência inválida.");
+    sequences.add(pair[0]!);
+  }
+}
+
+export async function createBackup(db: BackupDatabase): Promise<Backup> {
+  const snapshot = await readSnapshot(db);
+  validateSnapshot(snapshot);
+  const counts = Object.fromEntries(BACKUP_TABLES.map(t => [t.name, snapshot.rows[t.name].length]));
+  const tableHashes = Object.fromEntries(await Promise.all(BACKUP_TABLES.map(async t => [t.name, await backupHash(snapshot.rows[t.name])])));
+  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion: 7 as const, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
+  const backup = { ...body, integrity: await backupHash(body) };
+  if (new TextEncoder().encode(JSON.stringify(backup)).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Backup excede o limite seguro.", 413);
+  return backup;
+}
+
+export async function validateBackup(text: string): Promise<Backup> {
+  if (new TextEncoder().encode(text).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Arquivo excede o limite seguro.");
+  let backup: Backup;
+  try { backup = JSON.parse(text); } catch { throw new BackupError("Formato de backup inválido."); }
+  if (!backup || backup.format !== "financas-familia-backup" || backup.version !== 1 || backup.schemaVersion !== 7 || typeof backup.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT.*Z$/.test(backup.createdAt) || !Number.isFinite(Date.parse(backup.createdAt))) throw new BackupError("Versão ou manifesto incompatível.");
+  const { integrity, ...body } = backup;
+  if (integrity !== await backupHash(body)) throw new BackupError("Integridade do arquivo inválida.");
+  validateSnapshot(backup.snapshot);
+  if (backup.schemaHash !== await backupHash([backup.snapshot.definitions, backup.snapshot.info])) throw new BackupError("Integridade do schema inválida.");
+  for (const table of BACKUP_TABLES) if (backup.counts[table.name] !== backup.snapshot.rows[table.name].length || backup.tableHashes[table.name] !== await backupHash(backup.snapshot.rows[table.name])) throw new BackupError("Contagem ou hash de tabela inválido.");
+  return backup;
+}
+
+// LOCAL TOOL ONLY. No production route imports this operation.
+// Target must be freshly initialized and exclusively owned by the local tool.
+export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: string) {
+  const backup = await validateBackup(text);
+  const target = await readSnapshot(db);
+  validateSnapshot(target);
+  if (Object.values(target.rows).some(rows => rows.length)) throw new BackupError("Restauração exige banco local vazio; mesclagem não é permitida.");
+  if (backup.schemaHash !== await backupHash([target.definitions, target.info])) throw new BackupError("Schema do destino incompatível.");
+  const statements = [];
+  // Bounded JSON payloads avoid a statement per row and D1 bind-variable limits.
+  for (const table of BACKUP_TABLES) {
+    const rows = backup.snapshot.rows[table.name];
+    for (let start = 0; start < rows.length; start += 50) {
+      const expressions = table.columns.map((c, i) => c.integer ? `CAST(json_extract(value,'$[${i}]') AS INTEGER)` : `json_extract(value,'$[${i}]')`);
+      statements.push(db.prepare(`INSERT INTO ${quote(table.name)} (${table.columns.map(c => quote(c.name)).join(",")}) SELECT ${expressions.join(",")} FROM json_each(?)`).bind(JSON.stringify(rows.slice(start, start + 50))));
+    }
+  }
+  statements.push(db.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${BACKUP_TABLES.map(t => literal(t.name)).join(",")})`).bind());
+  for (const [name, seq] of backup.snapshot.sequences) statements.push(db.prepare("INSERT INTO sqlite_sequence(name,seq) VALUES (?,CAST(? AS INTEGER))").bind(name, seq));
+  await db.batch(statements); // One atomic D1 transaction; no chunked commits.
+  const restored = await createBackup(db);
+  if (JSON.stringify(restored.snapshot) !== JSON.stringify(backup.snapshot)) throw new BackupError("Verificação do banco restaurado falhou; descarte o destino local.");
+  return { counts: restored.counts, verified: true };
+}
