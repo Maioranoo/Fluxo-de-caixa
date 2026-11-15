@@ -1,0 +1,253 @@
+/* New presentation is screen-only: desktop (>800px) and print retain globals.css. */
+.mobile-only { display: none; }
+
+@media screen and (max-width: 800px) {
+  .app-shell {
+    --mobile-muted: #5d6c64;
+    --mobile-field-line: #788b7e;
+    --mobile-radius: 20px;
+  }
+  .app-shell .mobile-only { display: flex; }
+  .app-shell .app-sidebar { padding: 24px 20px 0; }
+  .app-shell .brand > span { background: #112c25; }
+  .app-shell main {
+    overflow: visible;
+    padding: 24px 20px calc(112px + env(safe-area-inset-bottom));
+  }
+  .app-shell .mobile-wallet-context {
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-bottom: 24px;
+    font-size: 13px;
+  }
+  .mobile-wallet-context strong { overflow-wrap: anywhere; font-weight: 650; }
+  .mobile-wallet-context span { color: var(--mobile-muted); font-size: 12px; }
+  .app-shell .app-header { display: grid; gap: 14px; margin: 0 0 24px; }
+  .app-shell h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  .app-shell .month-trigger {
+    min-width: 0;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  .app-shell .month-trigger b { font-size: 14px; white-space: normal; }
+  .app-shell .hero-card,
+  .app-shell .summary-money.balance {
+    background: #112c25;
+    border-color: #112c25;
+    border-radius: var(--mobile-radius);
+    min-height: 184px;
+    padding: 24px;
+    color: #fff;
+    overflow: visible;
+  }
+  .app-shell .hero-card small,
+  .app-shell .summary-money small { font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 1; }
+  .app-shell .hero-card strong,
+  .app-shell .summary-money strong {
+    font-size: 28px;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .hero-card span,
+  .app-shell .summary-money span { font-size: 13px; opacity: 1; }
+  .app-shell .hero-card > div > small,
+  .app-shell .hero-card > div > span,
+  .app-shell .summary-money.balance > small,
+  .app-shell .summary-money.balance > span:not(.summary-card-icon) { color: #c9dbd1; }
+  .app-shell .summary-card-icon { width: 32px; height: 32px; border: 0; opacity: .85; }
+  .app-shell .summary-finance-grid { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .summary-money.balance { grid-column: 1 / -1; }
+  .app-shell .summary-money.incomes,
+  .app-shell .summary-money.expenses { min-height: 140px; padding: 20px 16px; border: 0; border-radius: 16px; }
+  .app-shell .summary-money.incomes { background: #e9efe6; }
+  .app-shell .summary-money.expenses { background: #f1e8e0; }
+  .app-shell .summary-money.incomes strong,
+  .app-shell .summary-money.expenses strong { font-size: 22px; }
+  .app-shell .summary-money.incomes .summary-card-icon,
+  .app-shell .summary-money.expenses .summary-card-icon { display: none; }
+  .app-shell .mobile-summary-actions { margin: 16px 0 24px; }
+  .app-shell .mobile-summary-actions .primary { width: 100%; }
+  .app-shell .mini-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    overflow: visible;
+    margin: 0 0 24px;
+    padding: 0;
+  }
+  .app-shell .metric { min-width: 0; min-height: 88px; padding: 20px; gap: 8px; border-radius: 16px; box-shadow: none; }
+  .app-shell .metric span { color: var(--mobile-muted); font-size: 13px; overflow-wrap: anywhere; }
+  .app-shell .metric strong { font-size: 22px; overflow-wrap: anywhere; }
+  .app-shell .content-grid { gap: 24px; }
+  .app-shell .panel { padding: 20px; border-radius: var(--mobile-radius); box-shadow: none; }
+  .app-shell .panel-heading { gap: 12px; margin-bottom: 20px; }
+  .app-shell .panel-heading h2 { font-size: 18px; overflow-wrap: anywhere; }
+  .app-shell .eyebrow { font-size: 12px; letter-spacing: .04em; }
+  .app-shell .bars { gap: 20px; }
+  .app-shell .bars > div[role=listitem] { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .app-shell .bars span { font-size: 14px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .app-shell .bars b { grid-column: 1; text-align: left; font-size: 15px; overflow-wrap: anywhere; }
+  .app-shell .bars .bar-track { grid-row: 3; height: 6px; }
+  .app-shell .form { gap: 20px; }
+  .app-shell .form label,
+  .app-shell .income-form label,
+  .app-shell .admin-form > label,
+  .app-shell .month-modal-fields label { font-size: 14px; line-height: 1.5; gap: 8px; min-width: 0; }
+  .app-shell input:not([type=checkbox]):not([type=radio]),
+  .app-shell select {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 52px;
+    font-size: 16px;
+    border-color: var(--mobile-field-line);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .app-shell input::placeholder { color: var(--mobile-muted); }
+  .app-shell input[type=checkbox], .app-shell input[type=radio] { accent-color: var(--green); }
+  .app-shell .primary,
+  .app-shell .secondary,
+  .app-shell .danger-button { min-height: 48px; font-size: 14px; border-radius: 14px; white-space: normal; box-shadow: none; }
+  .app-shell .icon-button { width: 44px; height: 44px; }
+  .app-shell .add-inline { min-height: 52px; border-radius: 14px; }
+  .app-shell .select-with-add { grid-template-columns: minmax(0,1fr) 48px; }
+  .app-shell .field-help,
+  .app-shell .admin-help,
+  .app-shell .member-edit-help { font-size: 13px; line-height: 1.6; color: var(--mobile-muted); }
+  .app-shell .payment-popover { padding: 16px; }
+  .app-shell .payment-popover input:not([type=checkbox]) { min-width: 0; flex-basis: 100%; }
+  .app-shell .expense-filter { padding: 20px; gap: 16px; border-radius: 20px; }
+  .app-shell .expense-filter label { font-size: 13px; text-transform: none; color: var(--mobile-muted); }
+  .app-shell .expense-filter-summary { gap: 5px; }
+  .app-shell .expense-filter-summary span { font-size: 13px; }
+  .app-shell .expense-filter-summary strong { font-size: 24px; overflow-wrap: anywhere; }
+  .app-shell .table-wrap tr { padding: 16px; border-radius: 16px; margin-bottom: 12px; }
+  .app-shell .table-wrap td { gap: 12px; align-items: baseline; font-size: 14px; overflow-wrap: anywhere; }
+  .app-shell .table-wrap td:before { font-size: 12px; flex: 0 0 76px; text-align: left; }
+  .app-shell .table-wrap td > * { min-width: 0; }
+  .app-shell .table-wrap td.transaction-amount { display: grid; grid-template-columns: 76px minmax(0,1fr); white-space: normal; }
+  .app-shell .table-wrap .transaction-amount b { font-size: 20px; overflow-wrap: anywhere; }
+  .app-shell .tag { font-size: 12px; white-space: normal; text-align: left; border-radius: 9px; }
+  .app-shell .income-row { gap: 10px; grid-template-columns: minmax(0,1fr) auto; padding: 16px 0; }
+  .app-shell .income-arrow { display: none; }
+  .app-shell .income-row > div:not(.table-actions) { grid-column: 1 / -1; }
+  .app-shell .income-row .transaction-amount { grid-column: 1; white-space: normal; overflow-wrap: anywhere; font-size: 20px; }
+  .app-shell .income-row .table-actions { grid-column: 2; grid-row: 2; }
+  .app-shell .income-row small { font-size: 13px; white-space: normal; overflow: visible; }
+  .app-shell .income-month-head strong { font-size: 28px; overflow-wrap: anywhere; }
+  .app-shell .income-month-head small, .app-shell .income-month-head span { font-size: 13px; }
+  .app-shell .category-item { grid-template-columns: 32px minmax(0,1fr); padding: 16px; border-radius: 16px; }
+  .app-shell .category-item > span { width: 32px; height: 32px; }
+  .app-shell .category-copy b { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .app-shell .category-copy small { font-size: 12px; }
+  .app-shell .category-item .category-actions { grid-column: 1 / -1; }
+  .app-shell .category-filter { padding: 12px; }
+  .app-shell .category-filter > span { font-size: 13px; }
+  .app-shell .category-filter button { min-height: 44px; font-size: 13px; }
+  .app-shell .category-edit { gap: 12px; }
+  .app-shell .report-head, .app-shell .report-section { padding: 20px; }
+  .app-shell .report-head h2 { font-size: 24px; overflow-wrap: anywhere; }
+  .app-shell .report-total { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .app-shell .report-total strong, .app-shell .report-balance strong { overflow-wrap: anywhere; }
+  .app-shell .report-balance { display: grid; gap: 12px; margin: 0 20px 20px; padding: 20px; }
+  .app-shell .import-workspace { margin: 0 0 24px; padding: 20px 16px; border-radius: 20px; }
+  .app-shell .import-workspace-head { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .app-shell .import-fields label, .app-shell .bulk-editor label { font-size: 14px; }
+  .app-shell .import-muted, .app-shell .choice-card small, .app-shell .file-drop small { color: var(--mobile-muted); font-size: 13px; }
+  .app-shell .import-review-summary { grid-template-columns: minmax(0,1fr); }
+  .app-shell .select-all { grid-column: 1; min-height: 44px; }
+  .app-shell .import-review-summary strong { font-size: 24px; overflow-wrap: anywhere; }
+  .app-shell .import-preview-cards article { padding: 16px; border-radius: 16px; }
+  .app-shell .import-card-main { flex-direction: column; gap: 8px; }
+  .app-shell .import-card-main b { font-size: 20px; overflow-wrap: anywhere; }
+  .app-shell .import-card-select { min-height: 44px; font-size: 13px; }
+  .app-shell .import-preview-cards dl { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .app-shell .import-preview-cards dt { font-size: 12px; text-transform: none; }
+  .app-shell .import-preview-cards dd { font-size: 14px; overflow-wrap: anywhere; }
+  .app-shell .import-card-warnings span { font-size: 12px; }
+  .app-shell .import-actions { bottom: calc(90px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 10px; }
+  .app-shell .import-actions > * { min-width: 0; flex-basis: 100%; }
+  .app-shell .import-pagination { flex-wrap: wrap; gap: 10px; font-size: 13px; }
+  .app-shell .import-batch-list .import-batch-summary { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .app-shell .import-batch-summary b, .app-shell .import-batch-items-list span { overflow-wrap: anywhere; }
+  .app-shell .import-batch-summary span, .app-shell .import-batch-items-list small { font-size: 13px; overflow-wrap: anywhere; }
+  .app-shell .import-batch-summary > strong { font-size: 22px; overflow-wrap: anywhere; }
+  .app-shell .import-batch-actions { grid-column: 1; }
+  .app-shell .import-batch-items-list > div { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .app-shell .import-batch-items-list b { overflow-wrap: anywhere; }
+  .app-shell .admin-grid { gap: 24px; }
+  .app-shell .admin-members-head { gap: 12px; flex-wrap: wrap; }
+  .app-shell .managed-members > div { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .app-shell .managed-members small { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  .app-shell .feature-toggle small { font-size: 13px; }
+  .app-shell .feature-toggle { min-height: 52px; }
+  .app-shell .empty-state { padding: 24px 8px; flex-wrap: wrap; min-height: 160px; }
+  .app-shell .empty-state strong { font-size: 15px; }
+  .app-shell .empty-state p { font-size: 13px; line-height: 1.6; }
+  .app-shell .notice { padding: 12px; font-size: 14px; line-height: 1.6; border-radius: 14px; gap: 8px; }
+  .app-shell .notice > span { min-width: 0; overflow-wrap: anywhere; }
+  .app-shell .skeleton-layout { grid-template-columns: minmax(0,1fr); }
+  .app-shell .skeleton-panel { grid-column: 1; }
+  .app-shell .mobile-bottom-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--paper);
+    box-shadow: none;
+  }
+  .app-shell .mobile-bottom-nav button { min-height: 62px; padding: 8px 2px; font-size: 12px; gap: 7px; color: var(--mobile-muted); }
+  .app-shell .mobile-bottom-nav button.active { color: var(--green); background: var(--green-soft); }
+  .app-shell .mobile-bottom-nav button.main-action { color: #fff; background: var(--green); }
+  .app-shell .mobile-bottom-nav svg { width: 22px; height: 22px; }
+  .app-shell .edit-modal { width: min(560px,100%); padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px; }
+  .app-shell .dialog-heading h2, .app-shell .edit-modal > h2 { font-size: 22px; overflow-wrap: anywhere; }
+  .app-shell .dialog-heading p { font-size: 14px; line-height: 1.6; }
+  .app-shell .modal-actions { flex-wrap: wrap; gap: 10px; }
+  .app-shell .modal-actions > button { flex: 1 1 120px; }
+  .app-shell .mobile-action-grid { grid-template-columns: minmax(0,1fr); }
+  .app-shell .mobile-action-grid .mobile-expense-action { color: var(--red); }
+  .app-shell .mobile-more-options { display: grid; gap: 10px; }
+  .app-shell .mobile-more-options > button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); font-size: 15px; text-align: left; }
+  .app-shell .mobile-more-options > button svg { color: var(--green); flex-shrink: 0; }
+  .app-shell .mobile-more-options label { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+}
+
+@media screen and (max-width: 359px) {
+  .app-shell .app-sidebar { padding-left: 16px; padding-right: 16px; }
+  .app-shell main { padding-left: 16px; padding-right: 16px; }
+  .app-shell h1 { font-size: 25px; }
+  .app-shell .summary-finance-grid { grid-template-columns: minmax(0,1fr); }
+  .app-shell .hero-card, .app-shell .summary-money.balance { padding: 20px; }
+  .app-shell .hero-card strong, .app-shell .summary-money strong { font-size: 26px; }
+  .app-shell .table-wrap td { flex-wrap: wrap; justify-content: flex-start; }
+  .app-shell .table-wrap td.transaction-amount { grid-template-columns: minmax(0,1fr); text-align: left; }
+}
+
+/* Targeted import/form refinements; desktop remains governed by existing styles. */
+@media screen and (max-width: 800px) {
+  .app-shell .mobile-form-panel > .panel-heading { display: none; }
+  .app-shell .desktop-payment-key { display: none; }
+  .app-shell .import-workspace input[type="checkbox"],
+  .app-shell .import-workspace input[type="radio"] {
+    width: 20px; height: 20px; min-height: 20px; max-width: 20px;
+    padding: 0; margin: 0; flex: 0 0 20px; align-self: center;
+  }
+  .app-shell .choice-card, .app-shell .select-all, .app-shell .import-card-select {
+    display: flex !important; align-items: center; gap: 12px; min-height: 44px;
+  }
+  .app-shell .import-batch-items .mobile-only { display: inline; }
+  .app-shell .notice.info { background: #f1f1e8; color: #40564b; }
+}

@@ -31,3 +31,16 @@ test("a família inicial preenche a interface sem disparar outra busca", () => {
     { selectedId: "9", requestedId: "9" },
   );
 });
+
+
+test("card classification honors explicit metadata and legacy fallback consistently", () => {
+  const payments = [{ id: 1, key: "pagamento_novo", name: "Crédito", isCard: true }, { id: 2, key: "cartao_debito", name: "Débito", isCard: false }];
+  assert.equal(typeof financeUi.isCardPayment, "function");
+  assert.equal(financeUi.isCardPayment("pagamento_novo", payments), true);
+  assert.equal(financeUi.isCardPayment("cartao_debito", payments), false);
+  assert.equal(financeUi.isCardPayment("cartao_legado", payments), true);
+  assert.equal(financeUi.isCardPayment("cartao", payments), true);
+  assert.equal(financeUi.isCardPayment("cartaoonovo", payments), false);
+  assert.equal(financeUi.isCardPayment("pix", payments), false);
+  assert.equal(financeUi.isCardPayment(null, payments), false);
+});

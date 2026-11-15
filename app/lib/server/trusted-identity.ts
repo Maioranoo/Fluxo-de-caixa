@@ -14,13 +14,14 @@ export function resolveTrustedIdentity(request: Request, config: IdentityRuntime
   const development = config.NODE_ENV === "development";
   const local = development && config.LOCAL_ADMIN_ENABLED === "true" && isLocalHost(hostname);
   const email = request.headers.get("oai-authenticated-user-email")?.trim().toLowerCase() || (local ? "admin-local@localhost" : undefined);
-  const userId = request.headers.get("oai-authenticated-user-id")?.trim() || (local ? "admin-local" : undefined);
-  if (!email || !userId || !normalizeEmail(email) || userId.length > 256) throw new AccessError("Faça login para acessar esta carteira.", 401);
+  // This adapter relies on Sites overwriting client-supplied identity headers.
+  // Host validation is not proof of authenticity; that edge guarantee remains external.
+  if (!email || !normalizeEmail(email)) throw new AccessError("Faça login para acessar esta carteira.", 401);
   if (!local) {
     const allowedHost = (config.SITE_HOST?.trim().toLowerCase() || DEFAULT_SITE_HOST);
     if (hostname !== allowedHost) throw new AccessError("Origem de autenticação inválida.", 403);
   }
-  return { email, userId, local };
+  return { email, local };
 }
 
 function isLocalHost(hostname: string) {

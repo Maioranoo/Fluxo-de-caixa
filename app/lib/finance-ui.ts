@@ -9,6 +9,13 @@ export type Household = { id: number; name: string; allowIncome: boolean };
 export type FinanceData = { categories: Category[]; expenses: Expense[]; incomes: Income[]; members: Member[]; payments: Payment[]; households: Household[]; household: Household | null; currentMember: string; isAdmin: boolean };
 export type HouseholdSelection = { selectedId: string; requestedId: string };
 
+/** Explicit metadata wins, including false; only orphan legacy keys need a fallback. */
+export function isCardPayment(key: string | null, payments: Payment[]): boolean {
+  if (!key) return false;
+  const registered = payments.find(payment => payment.key === key);
+  return registered ? registered.isCard : key === "cartao" || key.startsWith("cartao_");
+}
+
 export function adoptLoadedHousehold(current: HouseholdSelection, loadedId: string): HouseholdSelection {
   if (current.selectedId || !loadedId) return current;
   return { ...current, selectedId: loadedId };

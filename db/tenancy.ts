@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "cloudflare:workers";
-import { eq, isNull, or } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { getDb } from ".";
 import { categories, expenses, householdMembers, households, paymentMethods } from "./schema";
 import { parsePositiveSafeInteger } from "../app/lib/validation";
@@ -52,25 +52,23 @@ export async function requireHousehold(request: Request): Promise<HouseholdConte
 
 async function resolveHousehold(request: Request): Promise<HouseholdContext> {
   const config = env as unknown as RuntimeConfig;
-  const { email, userId, local } = resolveTrustedIdentity(request, config);
+  const { email, local } = resolveTrustedIdentity(request, config);
   const householdHeader = request.headers.get("x-household-id");
   if (householdHeader !== null && !parsePositiveSafeInteger(householdHeader)) throw new AccessError("Família inválida.", 400);
 
   const db = getDb();
   let [member] = await db.select({
     memberId: householdMembers.id,
-    userId: householdMembers.userId,
     householdId: householdMembers.householdId,
     householdName: households.name,
     displayName: householdMembers.displayName,
   }).from(householdMembers).innerJoin(households, eq(householdMembers.householdId, households.id))
-    .where(userId ? or(eq(householdMembers.userId, userId), eq(householdMembers.email, email)) : eq(householdMembers.email, email)).limit(1);
+    .where(eq(householdMembers.email, email)).limit(1);
 
   if (!member) {
     if (local) await bootstrapLocalHousehold(); else await bootstrapInitialHousehold(email);
     [member] = await db.select({
       memberId: householdMembers.id,
-      userId: householdMembers.userId,
       householdId: householdMembers.householdId,
       householdName: households.name,
       displayName: householdMembers.displayName,
@@ -79,7 +77,6 @@ async function resolveHousehold(request: Request): Promise<HouseholdContext> {
   }
   if (!member) throw new AccessError("Seu e-mail ainda não foi vinculado a uma família.", 403);
 
-  if (userId && member.userId !== userId) await db.update(householdMembers).set({ userId }).where(eq(householdMembers.id, member.memberId));
   const isAdmin = local || email === config.ADMIN_EMAIL?.trim().toLowerCase();
   const requestedId = parsePositiveSafeInteger(request.headers.get("x-household-id"));
   if (requestedId && requestedId !== member.householdId) {

@@ -9,7 +9,23 @@ export function AppSidebar({ items, tab, onNavigate, isAdmin, households, select
 }
 
 export function MobileNavigation({ items, tab, onNavigate }: { items: NavigationItem[]; tab: string; onNavigate: (id: string) => void }) {
-  return <nav className="mobile-bottom-nav" aria-label="Navegação principal">{items.map(item => <button key={item.id} type="button" className={`${tab === item.id ? "active" : ""} ${item.id === "novo" || item.id === "lancar" ? "main-action" : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => onNavigate(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>;
+  return <nav className="mobile-bottom-nav" aria-label="Navegação principal">{items.map(item => <button key={item.id} type="button" className={`${tab === item.id ? "active" : ""} ${item.id === "novo" || item.id === "lancar" ? "main-action" : ""}`} aria-current={tab === item.id && item.id !== "lancar" ? "page" : undefined} onClick={() => onNavigate(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>;
+}
+
+export function MobileWalletContext({ householdName, isAdmin }: { householdName: string; isAdmin: boolean }) {
+  return <div className="mobile-wallet-context mobile-only"><strong>{householdName}</strong><span>{isAdmin ? "Administrador" : "Carteira da família"}</span></div>;
+}
+
+export function MobileMoreOptions({ allowIncome, isAdmin, households, selectedHousehold, onNavigate, onHouseholdChange }: { allowIncome: boolean; isAdmin: boolean; households: Household[]; selectedHousehold: string; onNavigate: (id: string) => void; onHouseholdChange: (id: string) => void }) {
+  return <div className="mobile-more-options">
+    {allowIncome && <button type="button" onClick={() => onNavigate("entradas")}><Icon name="income"/><span>Entradas</span></button>}
+    <button type="button" onClick={() => onNavigate("categorias")}><Icon name="categories"/><span>Categorias</span></button>
+    <button type="button" onClick={() => onNavigate("relatorio")}><Icon name="report"/><span>Relatório</span></button>
+    {isAdmin && <>
+      <button type="button" onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Painel administrativo</span></button>
+      {households.length > 0 && <label>Selecionar carteira<select value={selectedHousehold} onChange={event => onHouseholdChange(event.target.value)}>{households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}</select></label>}
+    </>}
+  </div>;
 }
 
 export function PageHeader({ eyebrow, title, monthLabel, onOpenMonth }: { eyebrow: string; title: string; monthLabel: string; onOpenMonth: () => void }) {
