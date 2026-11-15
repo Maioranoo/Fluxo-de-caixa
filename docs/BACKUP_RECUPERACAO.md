@@ -87,7 +87,7 @@ do arquivo é executado. Versão/schema incompatível é recusada, sem conversã
 
 ## Confidencialidade e entrega
 
-Na Administração, o operador escolhe/confirma senha de 16–256 caracteres. A senha
+Na Administração, o operador escolhe/confirma senha de 8–50 caracteres. A senha
 permanece no navegador, nunca vai ao endpoint. O JSON em claro é entregue somente
 à sessão administrativa por HTTPS, com private/no-store e bloqueio de cache CDN.
 O navegador criptografa e faz uma conferência de descriptografia antes de iniciar
