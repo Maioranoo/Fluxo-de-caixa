@@ -108,11 +108,12 @@ test("rotas dinâmicas recebem limite geral e APIs agrupam limites de IP e usuá
   const image = requestRateLimitChecks(new Request("https://app.example/_vinext/image", { headers: { "cf-connecting-ip": "192.0.2.10" } }));
   assert.deepEqual(image[0].policies.map(policy => policy.scope), ["all", "image"]);
   const checks = requestRateLimitChecks(new Request("https://app.example/api/finance", {
-    headers: { "cf-connecting-ip": "192.0.2.10", "oai-authenticated-user-id": "user-123" },
+    headers: { "cf-connecting-ip": "192.0.2.10", "oai-authenticated-user-id": "ignored", "oai-authenticated-user-email": " Person@Example.COM " },
   }));
   assert.equal(checks.length, 2);
   assert.equal(checks[0].identity, "ip:192.0.2.10");
-  assert.equal(checks[1].identity, "user:user-123");
+  assert.equal(checks[1].identity, "email:person@example.com");
+  assert.equal(requestRateLimitChecks(new Request("https://app.example/api/finance", { headers: { "oai-authenticated-user-id": "legacy" } })).length, 1);
   assert.deepEqual(checks[0].policies.map(policy => policy.scope), ["all", "api"]);
   assert.deepEqual(checks[1].policies.map(policy => policy.scope), ["all", "api"]);
 });

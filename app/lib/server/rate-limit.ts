@@ -1,4 +1,5 @@
 import { AccessError } from "./http-security.ts";
+import { normalizeEmail } from "../validation.ts";
 import type { Logger } from "./observability/logger.ts";
 import { measureOperation } from "./observability/measure.ts";
 
@@ -81,8 +82,10 @@ export function requestRateLimitChecks(request: Request): RateLimitCheck[] {
   if (!isApi && isStaticAssetPath(path)) return [];
   const policies = requestPolicies(request);
   const checks: RateLimitCheck[] = [{ identity: clientIdentity(request), policies }];
-  const userId = request.headers.get("oai-authenticated-user-id")?.trim();
-  if (userId) checks.push({ identity: `user:${userId}`, policies });
+  // An abuse bucket, not an authorization decision. Sites must overwrite this
+  // header at the edge; IP protection still applies without visitor identity.
+  const email = normalizeEmail(request.headers.get("oai-authenticated-user-email"));
+  if (email) checks.push({ identity: `email:${email}`, policies });
   return checks;
 }
 

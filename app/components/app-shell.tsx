@@ -5,11 +5,27 @@ import type { Household } from "../lib/finance-ui";
 export type NavigationItem = { id: string; icon: IconName; label: string };
 
 export function AppSidebar({ items, tab, onNavigate, isAdmin, households, selectedHousehold, householdName, onHouseholdChange }: { items: NavigationItem[]; tab: string; onNavigate: (id: string) => void; isAdmin: boolean; households: Household[]; selectedHousehold: string; householdName: string; onHouseholdChange: (id: string) => void }) {
-  return <aside className="app-sidebar"><div className="brand"><span><BrandMark/></span><div><strong>Finanças</strong><small>da família</small></div></div>{isAdmin && <button type="button" className="secondary mobile-admin-link no-print" aria-current={tab === "admin" ? "page" : undefined} onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Administração</span></button>}<nav aria-label="Navegação principal">{items.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} aria-current={tab === item.id ? "page" : undefined} onClick={() => onNavigate(item.id)}><i><Icon name={item.icon}/></i><span>{item.label}</span></button>)}</nav><div className="side-note"><span className="side-note-label">{isAdmin ? "Administrador" : "Carteira atual"}</span>{isAdmin && households.length ? <select aria-label="Selecionar carteira" value={selectedHousehold} onChange={event => onHouseholdChange(event.target.value)}>{households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}</select> : <strong>{householdName}</strong>}{isAdmin && <button className={tab === "admin" ? "admin-link active" : "admin-link"} onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Painel administrativo</span></button>}</div></aside>;
+  return <aside className="app-sidebar"><div className="brand"><span><BrandMark/></span><div><strong>Finanças</strong><small>da família</small></div></div><nav aria-label="Navegação principal">{items.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} aria-current={tab === item.id ? "page" : undefined} onClick={() => onNavigate(item.id)}><i><Icon name={item.icon}/></i><span>{item.label}</span></button>)}</nav><div className="side-note"><span className="side-note-label">{isAdmin ? "Administrador" : "Carteira atual"}</span>{isAdmin && households.length ? <select aria-label="Selecionar carteira" value={selectedHousehold} onChange={event => onHouseholdChange(event.target.value)}>{households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}</select> : <strong>{householdName}</strong>}{isAdmin && <button className={tab === "admin" ? "admin-link active" : "admin-link"} onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Painel administrativo</span></button>}</div></aside>;
 }
 
 export function MobileNavigation({ items, tab, onNavigate }: { items: NavigationItem[]; tab: string; onNavigate: (id: string) => void }) {
-  return <nav className="mobile-bottom-nav" aria-label="Navegação principal">{items.map(item => <button key={item.id} type="button" className={`${tab === item.id ? "active" : ""} ${item.id === "novo" || item.id === "lancar" ? "main-action" : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => onNavigate(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>;
+  return <nav className="mobile-bottom-nav" aria-label="Navegação principal">{items.map(item => <button key={item.id} type="button" className={`${tab === item.id ? "active" : ""} ${item.id === "novo" || item.id === "lancar" ? "main-action" : ""}`} aria-current={tab === item.id && item.id !== "lancar" ? "page" : undefined} onClick={() => onNavigate(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>;
+}
+
+export function MobileWalletContext({ householdName, isAdmin }: { householdName: string; isAdmin: boolean }) {
+  return <div className="mobile-wallet-context mobile-only"><strong>{householdName}</strong><span>{isAdmin ? "Administrador" : "Carteira da família"}</span></div>;
+}
+
+export function MobileMoreOptions({ allowIncome, isAdmin, households, selectedHousehold, onNavigate, onHouseholdChange }: { allowIncome: boolean; isAdmin: boolean; households: Household[]; selectedHousehold: string; onNavigate: (id: string) => void; onHouseholdChange: (id: string) => void }) {
+  return <div className="mobile-more-options">
+    {allowIncome && <button type="button" onClick={() => onNavigate("entradas")}><Icon name="income"/><span>Entradas</span></button>}
+    <button type="button" onClick={() => onNavigate("categorias")}><Icon name="categories"/><span>Categorias</span></button>
+    <button type="button" onClick={() => onNavigate("relatorio")}><Icon name="report"/><span>Relatório</span></button>
+    {isAdmin && <>
+      <button type="button" onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Painel administrativo</span></button>
+      {households.length > 0 && <label>Selecionar carteira<select value={selectedHousehold} onChange={event => onHouseholdChange(event.target.value)}>{households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}</select></label>}
+    </>}
+  </div>;
 }
 
 export function PageHeader({ eyebrow, title, monthLabel, onOpenMonth }: { eyebrow: string; title: string; monthLabel: string; onOpenMonth: () => void }) {

@@ -58,10 +58,10 @@ test("banco separa famílias e possui índices para as consultas principais", as
   assert.match(schema, /idx_expenses_household_date/);
   assert.match(schema, /idx_expenses_household_category_date/);
   assert.match(schema, /idx_expenses_household_payment_date/);
-  assert.match(trustedIdentity, /oai-authenticated-user-id/);
+  assert.doesNotMatch(trustedIdentity, /oai-authenticated-user-id/);
   assert.match(trustedIdentity, /oai-authenticated-user-email/);
-  assert.match(trustedIdentity, /if \(!email \|\| !userId/);
-  assert.match(tenancy, /userId \? or/);
+  assert.match(trustedIdentity, /if \(!email \|\| !normalizeEmail/);
+  assert.doesNotMatch(tenancy, /householdMembers\.userId|set\(\{ userId/);
   assert.match(trustedIdentity, /LOCAL_ADMIN_ENABLED === "true"/);
   assert.match(tenancy, /canAccessHousehold\(isAdmin, member\.householdId, requestedId\)/);
   assert.match(tenancy, /if \(!canAccessHousehold/);
@@ -268,22 +268,20 @@ test("exclusão de categorias usa modal próprio com erro local", async () => {
   assert.match(source, /setCategoryToDelete\(null\)/);
 });
 
-test("rodapé mobile mantém cinco posições simétricas e reúne ações extras", async () => {
+test("rodapé mobile usa navegação compartilhada e mantém acesso às ações extras", async () => {
   const page = await readFile(new URL("../app/components/finance-dashboard.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  const mobileItems = page.match(/const mobilePrimaryItems:[\s\S]*?const openTab/)?.[0] ?? "";
+  const css = await readFile(new URL("../app/mobile-premium.css", import.meta.url), "utf8");
+  const mobileItems = page.match(/const mobilePrimaryItems[\s\S]*?const openTab/)?.[0] ?? "";
   assert.notEqual(mobileItems, "");
-  assert.equal((mobileItems.match(/id:"lancar"/g) ?? []).length, 1, "Lançar deve reunir nova entrada e nova saída");
-  assert.equal((mobileItems.match(/id:"mais"/g) ?? []).length, 1, "Mais deve reunir categorias e relatório");
-  assert.equal((mobileItems.match(/id:"categorias"/g) ?? []).length, 1, "Famílias somente saída mantêm Categorias diretamente no rodapé");
-  assert.equal((mobileItems.match(/id:"entradas"/g) ?? []).length, 1, "Entradas deve existir apenas quando allowIncome estiver ativo");
+  assert.match(mobileItems, /mobileNavigationItems/);
+  assert.match(page, /mobileLaunchTarget\(incomeAvailable\)/);
+  assert.match(page, /const incomeAvailable = loadedQuery === queryKey/);
   assert.match(page, /title="O que deseja lançar\?"/);
   assert.match(page, />Nova saída<\/button>/);
   assert.match(page, />Nova entrada<\/button>/);
   assert.match(page, /title="Mais opções"/);
-  assert.match(page, />Categorias<\/button>/);
-  assert.match(page, />Relatório<\/button>/);
-  assert.match(css, /\.mobile-bottom-nav\{[^}]*grid-template-columns:repeat\(5,1fr\)/);
+  assert.match(page, /<MobileMoreOptions allowIncome=/);
+  assert.match(css, /\.mobile-bottom-nav\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*(?:minmax\(0,\s*1fr\)|1fr)\)/);
 });
 
 test("entradas separa consulta do formulário de novo lançamento", async () => {

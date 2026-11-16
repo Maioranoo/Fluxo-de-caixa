@@ -6,6 +6,7 @@ import { isCategoryKind, isValidDateInput, isValidMonthInput, normalizeCategoryN
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
 import { expenseDeletionFilter } from "../../lib/server/expense-deletion.ts";
+import { importBatchTotalsValues } from "../../lib/server/import-batch-totals.ts";
 import { chunkD1InsertValues } from "../../lib/server/d1-insert-batching.ts";
 import { InvalidFinanceMonthsError, loadFinanceData } from "../../lib/server/finance-data.ts";
 import { measureOperation, markErrorObserved } from "../../lib/server/observability/measure.ts";
@@ -125,8 +126,10 @@ export async function PATCH(request: Request) {
       if (body.person && (typeof body.person !== "string" || !allowedPeople.some(person => person.name === body.person))) return invalid("Selecione um integrante válido.");
       if (!body.person && !imported) return invalid("Selecione um integrante válido.");
       const referenceMonth = imported ? (isValidMonthInput(body.referenceMonth) ? body.referenceMonth as string : currentExpense.referenceMonth) : null;
-      const [expense] = await db.update(expenses).set({ amountCents, description: importedDescription, categoryId: ownedCategory?.id ?? null, paymentMethod: ownedPayment?.key ?? null, person: typeof body.person === "string" && body.person ? body.person : null, occurredAt: typeof body.occurredAt === "string" && body.occurredAt ? body.occurredAt : null, referenceMonth }).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).returning();
-      if (expense && currentExpense.importBatchId && amountCents !== currentExpense.amountCents) await db.update(importBatches).set({ totalCents: sql`${importBatches.totalCents} + ${amountCents - currentExpense.amountCents}` }).where(and(eq(importBatches.id, currentExpense.importBatchId), eq(importBatches.householdId, context.householdId)));
+      const expenseUpdate = db.update(expenses).set({ amountCents, description: importedDescription, categoryId: ownedCategory?.id ?? null, paymentMethod: ownedPayment?.key ?? null, person: typeof body.person === "string" && body.person ? body.person : null, occurredAt: typeof body.occurredAt === "string" && body.occurredAt ? body.occurredAt : null, referenceMonth }).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).returning();
+      const expense = currentExpense.importBatchId
+        ? (await db.batch([expenseUpdate, db.update(importBatches).set(importBatchTotalsValues(currentExpense.importBatchId, context.householdId)).where(and(eq(importBatches.id, currentExpense.importBatchId), eq(importBatches.householdId, context.householdId)))]))[0][0]
+        : (await expenseUpdate)[0];
       const pattern = normalizeMerchant(importedDescription);
       if (expense && imported && ownedCategory && pattern) await db.insert(categoryRules).values({ householdId: context.householdId, categoryId: ownedCategory.id, pattern, source: "learned" }).onConflictDoUpdate({ target: [categoryRules.householdId, categoryRules.pattern], set: { categoryId: ownedCategory.id, updatedAt: sql`CURRENT_TIMESTAMP` } });
       if (expense) logger.info("expense_updated", { operation: "expense.update", outcome: "success", durationMs: performance.now() - started });
@@ -188,7 +191,7 @@ export async function DELETE(request: Request) {
       const removeExpense = db.delete(expenses).where(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId)).returning({ id: expenses.id });
       let deleted: { id: number }[];
       if (current.importBatchId) {
-        const updateBatch = db.update(importBatches).set({ itemCount: sql`max(${importBatches.itemCount} - 1, 0)`, totalCents: sql`${importBatches.totalCents} - ${current.amountCents}` }).where(and(eq(importBatches.id, current.importBatchId), eq(importBatches.householdId, context.householdId)));
+        const updateBatch = db.update(importBatches).set(importBatchTotalsValues(current.importBatchId, context.householdId)).where(and(eq(importBatches.id, current.importBatchId), eq(importBatches.householdId, context.householdId)));
         [deleted] = await db.batch([removeExpense, updateBatch]);
       } else [deleted] = await db.batch([removeExpense]);
       if (deleted.length) logger.info("expense_deleted", { operation: "expense.delete", outcome: "success", durationMs: performance.now() - started, deletedCount: deleted.length });
