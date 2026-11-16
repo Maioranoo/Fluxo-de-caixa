@@ -69,3 +69,14 @@ test("notice severity is explicit regardless of the wording", () => {
   assert.match(render("Servidor confirmou a operação.", "success"), /class="notice success" role="status"/);
   assert.match(render("Salvando…", "info"), /class="notice info" role="status"/);
 });
+
+
+test("summary offers the existing lists independently, including empty months and expense-only families", () => {
+  for (const allowIncome of [false, true]) for (const count of [0, 6]) {
+    const html = renderToStaticMarkup(createElement(FinancialSummary, { allowIncome, monthLabel: "Novembro", expensesTotal: 0, incomeTotal: 0, balance: 0, expenseCount: count, incomeCount: count, onShowExpenses() {}, onShowIncomes() {} }));
+    assert.equal((html.match(/Mostrar todos<svg/g) ?? []).length, allowIncome ? 2 : 1);
+    assert.match(html, /aria-label="Mostrar todas as despesas"/);
+    assert.equal(html.includes('aria-label="Mostrar todas as receitas"'), allowIncome);
+    assert.doesNotMatch(html, /balance[^>]*>[\s\S]*?Mostrar todos[\s\S]*?Entradas menos gastos/);
+  }
+});
