@@ -33,10 +33,16 @@ preservar todas as dez tabelas de aplicação; não equivale a cookies ou creden
 
 Inclui os high-water marks de sqlite_sequence das tabelas conhecidas, preservando
 o próximo ID mesmo após exclusões. Não lê linhas de d1_migrations,
-__drizzle_migrations, sqlite_* ou _cf_* (exceto sqlite_sequence, com finalidade
+__drizzle_migrations, __appgarden_migrations, sqlite_* ou _cf_* (exceto sqlite_sequence, com finalidade
 explicitada). Tabelas de aplicação desconhecidas provocam recusa, sem omissão
 silenciosa. Nome, estrutura e SQL de schema são metadados; não são executados a
 partir do arquivo. A restauração usa somente migrações locais versionadas confiáveis.
+
+O backup cobre integralmente as dez tabelas da aplicação, não necessariamente o
+estado interno da hospedagem ou seu histórico de migrações. A exceção literal
+`__appgarden_migrations` é uma decisão de escopo: não há dependência no código da
+aplicação, mas sua finalidade interna não foi confirmada documentalmente pela plataforma.
+Seu conteúdo não é lido nem restaurado. Outras tabelas desconhecidas continuam bloqueadas.
 
 ## Exportação e consistência
 

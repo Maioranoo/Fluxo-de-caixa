@@ -21,6 +21,8 @@ before(async () => {
   source = await mf.getD1Database("SOURCE", "backup-local-only");
   target = await mf.getD1Database("TARGET", "backup-local-only");
   for (const db of [source, target]) await initializeLocalBackupSchema(db);
+  // Synthetic platform-named table exists only in the source; never read its rows.
+  await source.prepare("CREATE TABLE __appgarden_migrations(id INTEGER)").run();
   const statements = [
     "INSERT INTO households(id,name,slug,allow_income,created_at) VALUES(1,'Família sintética A','fixture-a',0,'2020-01-01 00:00:00'),(2,'Família sintética B','fixture-b',1,'2021-02-03 04:05:06')",
     "INSERT INTO household_members(id,household_id,user_id,email,display_name,role) VALUES(11,1,'legacy-a','a@example.invalid','Pessoa A','owner'),(22,2,'legacy-b','b@example.invalid','Pessoa B','member')",
@@ -42,6 +44,8 @@ after(async () => { if (mf) await mf.dispose(); });
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
   assert.equal(Object.keys(backup.counts).length, 10);
+  assert.deepEqual(backup.snapshot.unknown, []);
+  assert.equal(backup.snapshot.definitions.some(row => row[2] === "__appgarden_migrations"), false);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
   assert.equal(backup.counts.expenses, 3);
@@ -58,6 +62,7 @@ test("D1: snapshot includes every application table, both families, hidden incom
 test("D1: encrypted round-trip restores original rows, IDs, relationships and sequences atomically", async () => {
   const original = await createBackup(source);
   const encrypted = await encryptBackup(JSON.stringify(original), "synthetic-password-for-local-test");
+  assert.deepEqual(Object.keys(JSON.parse(encrypted)).sort(), ["format", "version", "cipher", "kdf", "iterations", "salt", "iv", "ciphertext"].sort());
   assert.equal(encrypted.includes("legacy-a"), false);
   const text = await decryptBackup(encrypted, "synthetic-password-for-local-test");
   const result = await restoreIntoEmptyLocalDatabase(target, text);
@@ -144,9 +149,11 @@ test("D1: mismatched schema and unknown application tables prevent incomplete ba
   await target.prepare("CREATE INDEX fixture_extra_schema ON incomes(description)").run();
   await assert.rejects(restoreIntoEmptyLocalDatabase(target, JSON.stringify(await createBackup(source))), /incompatível/);
   await target.prepare("DROP INDEX fixture_extra_schema").run();
-  await source.prepare("CREATE TABLE fixture_unknown(id INTEGER)").run();
-  await assert.rejects(createBackup(source), /Schema/);
-  await source.prepare("DROP TABLE fixture_unknown").run();
+  for (const name of ["fixture_unknown", "__appgarden_other", "__appgarden_migrations_extra"]) {
+    await source.prepare(`CREATE TABLE ${name}(id INTEGER)`).run();
+    try { await assert.rejects(createBackup(source), /Schema/); }
+    finally { await source.prepare(`DROP TABLE ${name}`).run(); }
+  }
 });
 
 test("D1: row limit refuses an oversized snapshot instead of truncating", async () => {

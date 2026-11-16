@@ -21,20 +21,6 @@ export class BackupError extends Error {
   status: number;
   constructor(message: string, status = 422) { super(message); this.status = status; }
 }
-export class BackupSnapshotError extends BackupError {
-  readonly diagnostics;
-  constructor(snapshot: Snapshot) {
-    super("Schema desconhecido ou backup incompatível.");
-    this.diagnostics = {
-      snapshotPresent: !!snapshot,
-      unknownIsArray: Array.isArray(snapshot?.unknown),
-      unknownCount: Array.isArray(snapshot?.unknown) ? snapshot.unknown.length : null,
-      unknownTableNames: Array.isArray(snapshot?.unknown) ? snapshot.unknown.filter(name => typeof name === "string") : null,
-      definitionsIsArray: Array.isArray(snapshot?.definitions),
-      sequencesIsArray: Array.isArray(snapshot?.sequences),
-    };
-  }
-}
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
 export async function backupHash(value: unknown) {
@@ -59,7 +45,7 @@ export function backupSnapshotSql() {
       'definitions',json((SELECT coalesce(json_group_array(json_array(type,name,tbl_name,sql)),'[]') FROM (SELECT type,name,tbl_name,sql FROM sqlite_master WHERE tbl_name IN (${names}) ORDER BY type,name))),
       'info',json_object(${info}),
       'sequences',json((SELECT coalesce(json_group_array(json_array(name,CAST(seq AS TEXT))),'[]') FROM (SELECT name,seq FROM sqlite_sequence WHERE name IN (${names}) ORDER BY name))),
-      'unknown',json((SELECT coalesce(json_group_array(name),'[]') FROM sqlite_master WHERE type='table' AND name NOT IN (${names},'d1_migrations','__drizzle_migrations') AND substr(name,1,7) <> 'sqlite_' AND substr(name,1,4) <> '_cf_'))
+      'unknown',json((SELECT coalesce(json_group_array(name),'[]') FROM sqlite_master WHERE type='table' AND name NOT IN (${names},'d1_migrations','__drizzle_migrations','__appgarden_migrations') AND substr(name,1,7) <> 'sqlite_' AND substr(name,1,4) <> '_cf_'))
     ) ELSE NULL END AS payload FROM volume)
     SELECT CASE WHEN length(CAST(payload AS BLOB)) <= ${BACKUP_MAX_BYTES} THEN payload ELSE NULL END AS payload FROM snapshot`;
 }
@@ -71,7 +57,7 @@ async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
 }
 
 function validateSnapshot(snapshot: Snapshot) {
-  if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupSnapshotError(snapshot);
+  if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupError("Schema desconhecido ou backup incompatível.");
   if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(BACKUP_TABLES.map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
   let count = 0;
   const indexed = new Map<string, Map<string, Record<string, Cell>>>();
