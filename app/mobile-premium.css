@@ -287,3 +287,16 @@
   .app-shell .summary-finance-grid { grid-template-columns: minmax(0, 1fr); }
   .app-shell .summary-money.incomes, .app-shell .summary-money.expenses { min-height: 104px; padding: 16px 20px; }
 }
+@media screen and (max-width: 800px) {
+  .app-shell .expense-filter-fields { display: none; }
+  .app-shell .mobile-expense-filters { flex-direction: column; gap: 12px; min-width: 0; }
+  .app-shell .mobile-expense-filters > button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+  .app-shell .mobile-expense-filters > button > span { border-radius: 999px; min-width: 24px; background: var(--green-soft); color: var(--green); }
+  .app-shell .expense-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .app-shell .expense-filter-chips button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; }
+  .app-shell .expense-filter-chips svg { flex: 0 0 16px; width: 16px; height: 16px; }
+  .app-shell .expense-filter-draft { display: grid; gap: 18px; }
+  .app-shell .expense-filter-draft label { display: grid; gap: 8px; font-size: 14px; }
+  .app-shell .expense-filter-draft p { margin: 0; color: var(--mobile-muted); font-size: 13px; }
+  .app-shell .expense-filters-sheet .modal-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+}
