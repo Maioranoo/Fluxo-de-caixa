@@ -251,3 +251,39 @@
   .app-shell .import-batch-items .mobile-only { display: inline; }
   .app-shell .notice.info { background: #f1f1e8; color: #40564b; }
 }
+
+/* Mobile refinement: preserve desktop and print presentation. */
+@media screen and (max-width: 800px) {
+  .app-shell .desktop-only { display: none; }
+  .app-shell .summary-money strong, .app-shell .hero-card strong, .app-shell .metric strong {
+    white-space: nowrap; overflow-wrap: normal; word-break: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .app-shell .hero-card strong, .app-shell .summary-money.balance strong { font-size: clamp(20px, 5.8vw, 28px); }
+  .app-shell .summary-money.incomes strong, .app-shell .summary-money.expenses strong { font-size: clamp(19px, 5vw, 24px); }
+  .app-shell.view-gastos .app-sidebar { padding-top: 16px; }
+  .app-shell.view-gastos main { padding-top: 12px; }
+  .app-shell.view-gastos .mobile-wallet-context { margin-bottom: 12px; font-size: 12px; }
+  .app-shell.view-gastos .mobile-wallet-context span { display: none; }
+  .app-shell.view-gastos .app-header { gap: 8px; margin-bottom: 14px; }
+  .app-shell.view-gastos h1 { font-size: 24px; }
+  .app-shell .expense-page-actions { padding: 12px; gap: 10px; margin-bottom: 14px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+  .app-shell .expense-page-actions > div { display: none; }
+  .app-shell .expense-page-actions .primary { width: 100%; background: var(--green-soft); color: var(--green); min-height: 44px; }
+  .app-shell .mobile-bottom-nav { gap: 2px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .app-shell .mobile-bottom-nav button { font-size: 11px; gap: 5px; }
+  .app-shell .month-confirm { width: auto; min-width: 104px; padding: 12px 18px; font-size: 14px; font-weight: 650; }
+  .app-shell .report-head { display: block; padding: 16px 20px; }
+  .app-shell .report-head > div { display: none; }
+  .app-shell .report-head .primary { width: 100%; }
+  .app-shell .category-form { gap: 10px; margin-bottom: 16px; }
+  .app-shell .mobile-section-links { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .app-shell .mobile-section-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--green); background: var(--paper); text-decoration: none; font-size: 13px; font-weight: 650; }
+  .app-shell .admin-grid > .mobile-section-links { grid-column: 1 / -1; margin-bottom: 0; }
+  .app-shell [id^="admin-"], .app-shell #category-list, .app-shell #category-name { scroll-margin-top: 16px; scroll-margin-bottom: 112px; }
+  .app-shell button, .app-shell .mobile-section-links a { transition: background-color 140ms ease, color 140ms ease; }
+}
+@media screen and (max-width: 480px) {
+  .app-shell .summary-finance-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .summary-money.incomes, .app-shell .summary-money.expenses { min-height: 104px; padding: 16px 20px; }
+}
