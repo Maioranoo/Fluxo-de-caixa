@@ -21,6 +21,19 @@ export class BackupError extends Error {
   status: number;
   constructor(message: string, status = 422) { super(message); this.status = status; }
 }
+export class BackupSnapshotError extends BackupError {
+  readonly diagnostics;
+  constructor(snapshot: Snapshot) {
+    super("Schema desconhecido ou backup incompatível.");
+    this.diagnostics = {
+      snapshotPresent: !!snapshot,
+      unknownIsArray: Array.isArray(snapshot?.unknown),
+      unknownCount: Array.isArray(snapshot?.unknown) ? snapshot.unknown.length : null,
+      definitionsIsArray: Array.isArray(snapshot?.definitions),
+      sequencesIsArray: Array.isArray(snapshot?.sequences),
+    };
+  }
+}
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
 export async function backupHash(value: unknown) {
@@ -57,7 +70,7 @@ async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
 }
 
 function validateSnapshot(snapshot: Snapshot) {
-  if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupError("Schema desconhecido ou backup incompatível.");
+  if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupSnapshotError(snapshot);
   if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(BACKUP_TABLES.map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
   let count = 0;
   const indexed = new Map<string, Map<string, Record<string, Cell>>>();
