@@ -1,6 +1,7 @@
 "use client";
 import { MobileExpenseFilters } from "./expense-filters";
 import { reconcileExpenseFilters } from "../lib/expense-filters";
+import { useDraft, useDraftUnload } from "./use-draft";
 import { AdminBackup } from "./admin-backup";
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,8 +49,8 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const [notice, setNoticeState] = useState<{ message: string; tone: "success" | "error" | "info" } | null>(null);
   const setNotice = (message: string, tone: "success" | "error" | "info") => setNoticeState({ message, tone });
   const [accessError, setAccessError] = useState<AccessError | null>(null);
-  const [form, setForm] = useState({ amount: "", description: "", categoryId: "", paymentMethod: "", installments: "1", person: "", occurredAt: today() });
-  const [categoryName, setCategoryName] = useState("");
+  const [form, setForm, resetForm, formDirty, setFormBaseline] = useDraft({ amount: "", description: "", categoryId: "", paymentMethod: "", installments: "1", person: "", occurredAt: today() });
+  const [categoryName, setCategoryName, resetCategoryName, categoryNameDirty] = useDraft("");
   const [categoryKind, setCategoryKind] = useState<CategoryKind>("expense");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const filterContext = useRef(initialFinance?.payload.household ? `${initialFinance.payload.household.id}:${initialFinance.month}` : "");
@@ -60,18 +61,18 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
   const [editingCategoryKind, setEditingCategoryKind] = useState<CategoryKind>("expense");
-  const [expenseCategoryName, setExpenseCategoryName] = useState("");
+  const [expenseCategoryName, setExpenseCategoryName, resetExpenseCategoryName, expenseCategoryNameDirty] = useDraft("");
   const [showExpenseCategoryForm, setShowExpenseCategoryForm] = useState(false);
-  const [incomeCategoryName, setIncomeCategoryName] = useState("");
+  const [incomeCategoryName, setIncomeCategoryName, resetIncomeCategoryName, incomeCategoryNameDirty] = useDraft("");
   const [showIncomeCategoryForm, setShowIncomeCategoryForm] = useState(false);
-  const [paymentForm, setPaymentForm] = useState({ name: "", isCard: false });
+  const [paymentForm, setPaymentForm, resetPaymentForm, paymentFormDirty] = useDraft({ name: "", isCard: false });
   const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [incomeForm, setIncomeForm] = useState({ amount: "", description: "", categoryId: "", person: "", occurredAt: today() });
-  const [adminForm, setAdminForm] = useState({ name: "", allowIncome: false, members: [{ name: "", email: "" }] });
-  const [expenseEdit, setExpenseEdit] = useState({ id: 0, amount: "", description: "", categoryId: "", paymentMethod: "", person: "", occurredAt: "", referenceMonth: "", imported: false });
-  const [incomeEdit, setIncomeEdit] = useState({ id: 0, amount: "", description: "", categoryId: "", person: "", occurredAt: "" });
-  const [memberForm, setMemberForm] = useState({ name: "", email: "" });
-  const [memberEdit, setMemberEdit] = useState({ id: 0, name: "", email: "" });
+  const [incomeForm, setIncomeForm, resetIncomeForm, incomeFormDirty, setIncomeFormBaseline] = useDraft({ amount: "", description: "", categoryId: "", person: "", occurredAt: today() });
+  const [adminForm, setAdminForm, resetAdminForm, adminFormDirty] = useDraft({ name: "", allowIncome: false, members: [{ name: "", email: "" }] });
+  const [expenseEdit, setExpenseEdit, resetExpenseEdit, expenseEditDirty] = useDraft({ id: 0, amount: "", description: "", categoryId: "", paymentMethod: "", person: "", occurredAt: "", referenceMonth: "", imported: false });
+  const [incomeEdit, setIncomeEdit, resetIncomeEdit, incomeEditDirty] = useDraft({ id: 0, amount: "", description: "", categoryId: "", person: "", occurredAt: "" });
+  const [memberForm, setMemberForm, resetMemberForm, memberFormDirty] = useDraft({ name: "", email: "" });
+  const [memberEdit, setMemberEdit, resetMemberEdit, memberEditDirty] = useDraft({ id: 0, name: "", email: "" });
   const [savingExpense, setSavingExpense] = useState(false);
   const [savingIncome, setSavingIncome] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
@@ -81,6 +82,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const [deletingCategory, setDeletingCategory] = useState(false);
   const [categoryDeleteError, setCategoryDeleteError] = useState("");
   const [showImport, setShowImport] = useState(false);
+  const [importDraft, setImportDraft] = useState({ dirty: false, busy: false });
   const [confirmedImport, setConfirmedImport] = useState<{ householdId: string; month: string } | null>(null);
   const [mobileMenu, setMobileMenu] = useState<"launch" | "more" | null>(null);
   useMobileEditorFocus(expenseEdit.id ? "expense-edit-title" : incomeEdit.id ? "income-edit-title" : memberEdit.id ? "member-edit-title" : null);
@@ -103,6 +105,31 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const incomeReload = useRef<{ householdId: number; allowIncome: boolean } | null>(null);
   const isPending = (name: string) => pendingOperationKeys.includes(`${selectedHousehold}:${month}:${name}`);
 
+  const editingCategory = data.categories.find(category => category.id === editingCategoryId);
+  const categoryEditDirty = Boolean(editingCategory && (editingCategory.name !== editingCategoryName || editingCategory.kind !== editingCategoryKind));
+  const editorDirty = Boolean((expenseEdit.id && expenseEditDirty) || (incomeEdit.id && incomeEditDirty) || (memberEdit.id && memberEditDirty));
+  const anyDraft = formDirty || incomeFormDirty || adminFormDirty || paymentFormDirty || memberFormDirty || categoryNameDirty || expenseCategoryNameDirty || incomeCategoryNameDirty || categoryEditDirty || editorDirty || importDraft.dirty;
+  useDraftUnload(anyDraft);
+  const discardPending = useRef(false);
+  async function mayDiscard(dirty: boolean) {
+    if (pendingOperations.current.size || importDraft.busy || discardPending.current) return false;
+    if (!dirty) return true;
+    discardPending.current = true;
+    try { return await confirmAction("As alterações não salvas serão descartadas.", { discard: true }); }
+    finally { discardPending.current = false; }
+  }
+  function clearContextDrafts() {
+    setExpenseEdit(current => ({ ...current, id: 0 })); setIncomeEdit(current => ({ ...current, id: 0 })); setMemberEdit(current => ({ ...current, id: 0 }));
+    setShowImport(false);
+    resetForm({ amount: "", description: "", categoryId: "", paymentMethod: "", installments: "1", person: "", occurredAt: today() });
+    resetIncomeForm({ amount: "", description: "", categoryId: "", person: "", occurredAt: today() });
+    resetAdminForm({ name: "", allowIncome: false, members: [{ name: "", email: "" }] });
+    resetMemberForm({ name: "", email: "" }); resetPaymentForm({ name: "", isCard: false });
+    resetCategoryName(""); resetExpenseCategoryName(""); resetIncomeCategoryName("");
+    setEditingCategoryId(null); setEditingCategoryName(""); setShowExpenseCategoryForm(false); setShowIncomeCategoryForm(false); setShowPaymentForm(false);
+    setImportDraft({ dirty: false, busy: false });
+  }
+
   function changeScope(key: string) {
     if (currentScope.current.key === key) return;
     currentScope.current = { key, version: currentScope.current.version + 1 };
@@ -113,14 +140,27 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
     setExpenseEdit(current => ({ ...current, id: 0 })); setIncomeEdit(current => ({ ...current, id: 0 })); setMemberEdit(current => ({ ...current, id: 0 }));
     setExpenseToDelete(null); setCategoryToDelete(null); setShowImport(false);
   }
-  function selectHousehold(id: string) {
-    if (!data.isAdmin) return;
+  async function selectHousehold(id: string) {
+    if (!data.isAdmin || id === selectedHousehold) return;
+    setMobileMenu(null);
+    if (!await mayDiscard(anyDraft)) return;
+    clearContextDrafts();
+    loadedIdentity.current = "";
     changeScope(`${id}:${month}`);
     setHouseholdSelection(current => chooseHousehold(current, id));
     setTab("resumo");
-    setForm({ amount: "", description: "", categoryId: "", paymentMethod: "", installments: "1", person: "", occurredAt: today() });
-    setIncomeForm({ amount: "", description: "", categoryId: "", person: "", occurredAt: today() });
+
   }
+  const loadedIncome = useRef(Boolean(initialData?.household?.allowIncome));
+  const externalIncomeGuard = useRef(async () => true);
+  useEffect(() => { externalIncomeGuard.current = async () => {
+    if (!await mayDiscard(incomeFormDirty || incomeCategoryNameDirty || Boolean(incomeEdit.id && incomeEditDirty))) return false;
+    resetIncomeForm({ amount: "", description: "", categoryId: "", person: data.currentMember, occurredAt: today() });
+    resetIncomeCategoryName(""); setIncomeEdit(current => ({ ...current, id: 0 })); return true;
+  }; });
+  const loadedIdentity = useRef(initialData?.household ? String(initialData.household.id) + ":" + initialData.currentMember : "");
+  const externalContextGuard = useRef(async () => true);
+  useEffect(() => { externalContextGuard.current = async () => { if (!await mayDiscard(anyDraft)) return false; clearContextDrafts(); return true; }; });
   // Local handler guard: no request retry, transport replacement or shared global client.
   async function runMutation(name: string, work: (isCurrent: () => boolean) => Promise<void>) {
     const scope = currentScope.current;
@@ -148,7 +188,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
 
   useEffect(() => {
     let active = true;
-    void financeClient.read(month, requestedHousehold).then(({ response, payload }) => {
+    void financeClient.read(month, requestedHousehold).then(async ({ response, payload }) => {
       if (!active) return;
       const valid = response.ok && !payload.error && payload.household && Array.isArray(payload.expenses) && Array.isArray(payload.incomes) && Array.isArray(payload.categories) && Array.isArray(payload.members) && Array.isArray(payload.payments) && Array.isArray(payload.households) && (!requestedHousehold || String(payload.household.id) === requestedHousehold);
       if (!valid || !payload.household) {
@@ -156,12 +196,26 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
         if (response.status === 401 || response.status === 403) setAccessError({ status: response.status, message: payload.error ?? "Esta conta ainda não tem acesso a uma carteira." });
         setLoadedQuery(queryKey); return;
       }
+      const nextIdentity = String(payload.household.id) + ":" + payload.currentMember;
+      if (loadedIdentity.current && loadedIdentity.current !== nextIdentity && !await externalContextGuard.current()) {
+        if (!active) return;
+        setQueryError("A carteira ou o integrante mudou. Continue editando ou tente novamente para descartar o rascunho e atualizar."); setLoadedQuery(queryKey); return;
+      }
+      if (loadedIdentity.current === nextIdentity && loadedIncome.current && !payload.household.allowIncome && !await externalIncomeGuard.current()) {
+        if (!active) return;
+        setQueryError("As permissões de entradas mudaram. Seu rascunho foi preservado; tente novamente para confirmar o descarte."); setLoadedQuery(queryKey); return;
+      }
+      if (!active) return;
+      loadedIncome.current = payload.household.allowIncome;
+      loadedIdentity.current = nextIdentity;
       setQueryError(""); setAccessError(null); setData(payload);
       if (currentScope.current.key === `:${month}`) currentScope.current = { key: `${payload.household.id}:${month}`, version: currentScope.current.version + 1 };
       setHouseholdSelection(current => adoptLoadedHousehold(current, String(payload.household!.id)));
       const person = payload.currentMember || payload.members[0]?.name || "";
       setForm(current => ({ ...current, person: current.person || person }));
+      setFormBaseline(current => ({ ...current, person: current.person || person }));
       setIncomeForm(current => ({ ...current, person: current.person || person }));
+      setIncomeFormBaseline(current => ({ ...current, person: current.person || person }));
       const nextFilterContext = `${payload.household.id}:${month}`;
       const sameFilterContext = filterContext.current === nextFilterContext;
       const validCategories = payload.categories.filter(c => c.kind === "expense").map(c => String(c.id));
@@ -187,12 +241,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       setQueryError("Não foi possível acessar os dados agora."); setLoadedQuery(queryKey);
     });
     return () => { active = false; };
-  }, [month, requestedHousehold, refreshKey, queryKey, financeClient]);
-  useEffect(() => {
-    if (!expenseEdit.id && !incomeEdit.id && !memberEdit.id) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !pendingOperations.current.size && !window.matchMedia("(max-width: 800px)").matches) { setExpenseEdit(current => ({ ...current, id: 0 })); setIncomeEdit(current => ({ ...current, id: 0 })); setMemberEdit(current => ({ ...current, id: 0 })); } };
-    document.addEventListener("keydown", close); return () => document.removeEventListener("keydown", close);
-  }, [expenseEdit.id, incomeEdit.id, memberEdit.id]);
+  }, [month, requestedHousehold, refreshKey, queryKey, financeClient, setForm, setIncomeForm, setFormBaseline, setIncomeFormBaseline, setIncomeEdit]);
   const writeHeaders = { "Content-Type": "application/json", ...(selectedHousehold ? { "x-household-id": selectedHousehold } : {}) };
 
   const total = useMemo(() => data.expenses.reduce((sum, item) => sum + item.amountCents, 0), [data]);
@@ -239,7 +288,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
         if (!response.ok || !Array.isArray(result.expenses) || !result.expenses.length) { setData(current => ({ ...current, expenses: current.expenses.filter(item => !temporaryIds.has(item.id)) })); return setNotice(result.error ?? "Não foi possível salvar.", "error"); }
         setData(current => ({ ...current, expenses: [...current.expenses.filter(item => !temporaryIds.has(item.id)), ...(result.expenses ?? []).filter(item => expenseInMonth(item, month))].sort((a,b) => expenseDateKey(a).localeCompare(expenseDateKey(b)) || a.id - b.id) }));
-        setForm({ ...form, amount: "", description: "", installments: "1", occurredAt: today() });
+        resetForm({ ...form, amount: "", description: "", installments: "1", occurredAt: today() });
         setNotice(result.installments && result.installments > 1 ? `${result.installments} parcelas lançadas nos próximos meses.` : "Gasto salvo com sucesso.", "success");
       } catch { if (!isCurrent()) return; setData(current => ({ ...current, expenses: current.expenses.filter(item => !temporaryIds.has(item.id)) })); setNotice("Falha de conexão. A operação não foi confirmada; confira os registros antes de tentar novamente. Seus dados continuam preenchidos.", "error"); }
       finally { setSavingExpense(false); }
@@ -257,7 +306,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok || !result.category) return setNotice(result.error ?? "Não foi possível criar.", "error");
       if (result.category) setData(current => ({ ...current, categories: [...current.categories, result.category!].sort((a,b) => a.name.localeCompare(b.name)) }));
-      setCategoryName(""); setNotice(`Categoria de ${categoryKind === "income" ? "entrada" : "gasto"} criada.`, "success");
+      resetCategoryName(""); setNotice(`Categoria de ${categoryKind === "income" ? "entrada" : "gasto"} criada.`, "success");
     });
   }
 
@@ -273,7 +322,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!response.ok || !result.category) return setNotice(result.error ?? "Não foi possível criar a categoria.", "error");
       setData(current => ({ ...current, categories: [...current.categories, result.category!].sort((a,b) => a.name.localeCompare(b.name)) }));
       setForm(current => ({ ...current, categoryId: String(result.category!.id) }));
-      setExpenseCategoryName(""); setShowExpenseCategoryForm(false); setNotice("Categoria de gasto criada e selecionada.", "success");
+      resetExpenseCategoryName(""); setShowExpenseCategoryForm(false); setNotice("Categoria de gasto criada e selecionada.", "success");
     });
   }
 
@@ -289,7 +338,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!response.ok || !result.category) return setNotice(result.error ?? "Não foi possível criar a categoria.", "error");
       setData(current => ({ ...current, categories: [...current.categories, result.category!].sort((a,b) => a.name.localeCompare(b.name)) }));
       setIncomeForm(current => ({ ...current, categoryId: String(result.category!.id) }));
-      setIncomeCategoryName(""); setShowIncomeCategoryForm(false); setNotice("Categoria de entrada criada e selecionada.", "success");
+      resetIncomeCategoryName(""); setShowIncomeCategoryForm(false); setNotice("Categoria de entrada criada e selecionada.", "success");
     });
   }
 
@@ -372,12 +421,13 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok || !result.payment) return setNotice(result.error ?? "Não foi possível criar a forma de pagamento.", "error");
       if (result.payment) { setData(current => ({ ...current, payments: [...current.payments, result.payment!].sort((a,b) => a.name.localeCompare(b.name)) })); setForm(current => ({ ...current, paymentMethod: result.payment!.key })); }
-      setPaymentForm({ name: "", isCard: false }); setShowPaymentForm(false); setNotice("Forma de pagamento criada e selecionada.", "success");
+      resetPaymentForm({ name: "", isCard: false }); setShowPaymentForm(false); setNotice("Forma de pagamento criada e selecionada.", "success");
     });
   }
 
   async function createHousehold(event: React.FormEvent) {
     event.preventDefault();
+    if (!await mayDiscard(formDirty || incomeFormDirty || memberFormDirty || categoryNameDirty || categoryEditDirty || editorDirty || paymentFormDirty || expenseCategoryNameDirty || incomeCategoryNameDirty || importDraft.dirty)) return;
     return runMutation("createHousehold", async isCurrent => {
       const name = normalizeName(adminForm.name), memberValidation = validateMembers(adminForm.members);
       if (!name) return setNotice("O nome da família deve conter letras e ter no máximo 80 caracteres.", "error");
@@ -388,7 +438,8 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok || !result.household) return setNotice(result.error ?? "Não foi possível criar a família.", "error");
       setData(current => ({ ...current, households: [...current.households, result.household!].sort((a,b)=>a.name.localeCompare(b.name)) }));
-      setAdminForm({ name: "", allowIncome: false, members: [{ name: "", email: "" }] });
+      resetAdminForm({ name: "", allowIncome: false, members: [{ name: "", email: "" }] });
+      clearContextDrafts(); loadedIdentity.current = "";
       changeScope(`${result.household.id}:${month}`); setNotice(`Carteira “${result.household.name}” criada com sucesso.`, "success"); setHouseholdSelection(current => chooseHousehold(current, String(result.household!.id))); setTab("resumo");
     });
   }
@@ -413,7 +464,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
         if (!response.ok || !result.income) { setData(current => ({ ...current, incomes: current.incomes.filter(item => item.id !== temporary.id) })); return setNotice(result.error ?? "Não foi possível salvar a entrada.", "error"); }
         setData(current => ({ ...current, incomes: [...current.incomes.filter(item => item.id !== temporary.id), ...(result.income!.occurredAt.startsWith(month) ? [result.income!] : [])] }));
-        setIncomeForm(current => ({ ...current, amount: "", description: "", occurredAt: today() }));
+        resetIncomeForm({ ...incomeForm, amount: "", description: "", occurredAt: today() });
         setNotice("Entrada salva com sucesso.", "success");
       } catch { if (!isCurrent()) return; setData(current => ({ ...current, incomes: current.incomes.filter(item => item.id !== temporary.id) })); setNotice("Falha de conexão. A operação não foi confirmada; confira os registros antes de tentar novamente. Seus dados continuam preenchidos.", "error"); }
       finally { setSavingIncome(false); }
@@ -447,6 +498,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   }
 
   async function setHouseholdIncome(householdId: number, allowIncome: boolean) {
+    if (householdId === data.household?.id && !allowIncome && !await mayDiscard(incomeFormDirty || incomeCategoryNameDirty || Boolean(incomeEdit.id && incomeEditDirty))) return;
     return runMutation("setHouseholdIncome", async isCurrent => {
       try {
         const response = await financeClient.write("/api/admin/households", { method: "PATCH", headers: writeHeaders, body: JSON.stringify({ householdId, allowIncome }) });
@@ -454,6 +506,11 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
         if (!isCurrent()) return;
         if (!response.ok || !result.household || result.error) return setNotice(result.error ?? "Não foi possível alterar a configuração.", "error");
         if (data.household?.id === householdId) {
+          if (!allowIncome) {
+            loadedIncome.current = false;
+            resetIncomeForm({ amount: "", description: "", categoryId: "", person: data.currentMember, occurredAt: today() });
+            resetIncomeCategoryName(""); setIncomeEdit(current => ({ ...current, id: 0 }));
+          }
           incomeReload.current = { householdId, allowIncome };
           setNotice("Configuração salva. Atualizando os dados financeiros…", "info");
           setRefreshKey(value => value + 1);
@@ -471,7 +528,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
 
   function startExpenseEdit(expense: Expense) {
     setNoticeState(null);
-    setExpenseEdit({ id: expense.id, amount: (expense.amountCents / 100).toFixed(2).replace(".", ","), description: expense.description ?? "", categoryId: expense.categoryId ? String(expense.categoryId) : "", paymentMethod: expense.paymentMethod ?? "", person: expense.person ?? "", occurredAt: expense.occurredAt ?? "", referenceMonth: expense.referenceMonth ?? month, imported: Boolean(expense.importBatchId) });
+    resetExpenseEdit({ id: expense.id, amount: (expense.amountCents / 100).toFixed(2).replace(".", ","), description: expense.description ?? "", categoryId: expense.categoryId ? String(expense.categoryId) : "", paymentMethod: expense.paymentMethod ?? "", person: expense.person ?? "", occurredAt: expense.occurredAt ?? "", referenceMonth: expense.referenceMonth ?? month, imported: Boolean(expense.importBatchId) });
   }
 
   async function updateExpense(event: React.FormEvent) {
@@ -499,7 +556,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
 
   function startIncomeEdit(income: Income) {
     setNoticeState(null);
-    setIncomeEdit({ id: income.id, amount: (income.amountCents / 100).toFixed(2).replace(".", ","), description: income.description, categoryId: income.categoryId ? String(income.categoryId) : "", person: income.person, occurredAt: income.occurredAt });
+    resetIncomeEdit({ id: income.id, amount: (income.amountCents / 100).toFixed(2).replace(".", ","), description: income.description, categoryId: income.categoryId ? String(income.categoryId) : "", person: income.person, occurredAt: income.occurredAt });
   }
 
   async function updateIncome(event: React.FormEvent) {
@@ -534,7 +591,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok || !result.member) return setNotice(result.error ?? "Não foi possível salvar o integrante.", "error");
       setData(current => ({ ...current, members: [...current.members, result.member!].sort((a,b)=>a.name.localeCompare(b.name)) }));
-      setMemberForm({ name: "", email: "" }); setNotice("Integrante adicionado à carteira.", "success");
+      resetMemberForm({ name: "", email: "" }); setNotice("Integrante adicionado à carteira.", "success");
     });
   }
 
@@ -550,7 +607,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok || !result.member) return setNotice(result.error ?? "Não foi possível atualizar o integrante.", "error");
       setData(current => ({ ...current, members: current.members.map(item => item.id === result.member!.id ? result.member! : item).sort((a,b)=>a.name.localeCompare(b.name)) }));
-      setMemberEdit({ id: 0, name: "", email: "" }); setNotice("Integrante atualizado.", "success");
+      resetMemberEdit({ id: 0, name: "", email: "" }); setNotice("Integrante atualizado.", "success");
     });
   }
 
@@ -564,7 +621,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       if (!isCurrent()) return;
       if (!response.ok) return setNotice(result.error ?? "Não foi possível remover o integrante.", "error");
       setData(current => ({ ...current, members: current.members.filter(item => item.id !== member.id) }));
-      if (memberEdit.id === member.id) setMemberEdit({ id: 0, name: "", email: "" });
+      if (memberEdit.id === member.id) resetMemberEdit({ id: 0, name: "", email: "" });
       setNotice("Integrante removido da carteira.", "success");
     });
   }
@@ -573,8 +630,11 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
     setAdminForm(current => ({ ...current, members: current.members.map((member, memberIndex) => memberIndex === index ? { ...member, [field]: value } : member) }));
   }
 
-  function applyMonth() {
+  async function applyMonth() {
     if (!isValidMonthInput(monthDraft)) return setNotice("Selecione um mês válido entre 2000 e 2200.", "error");
+    if (monthDraft !== month && (editorDirty || importDraft.dirty)) setShowMonthPicker(false);
+    if (monthDraft !== month && !await mayDiscard(editorDirty || importDraft.dirty)) return;
+    if (monthDraft !== month) setImportDraft({ dirty: false, busy: false });
     changeScope(`${selectedHousehold}:${monthDraft}`); setMonth(monthDraft); setShowMonthPicker(false);
   }
 
@@ -604,6 +664,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
       <MobileWalletContext householdName={data.household?.name ?? "Sua família"} isAdmin={data.isAdmin}/>
       <PageHeader eyebrow="Controle familiar" title={tabTitle(tab)} monthLabel={monthLabel} onOpenMonth={()=>{setMonthDraft(month);setShowMonthPicker(true)}}/>
       {confirmation}
+      {showImport && <div hidden={tab !== "gastos"}><Suspense fallback={<LoadingSkeleton/>}><ImportWorkspace key={`${selectedHousehold}-${month}`} month={month} data={data} householdId={selectedHousehold} onDraftChange={setImportDraft} onImported={(confirmed)=>{if (confirmed) setConfirmedImport({ householdId: selectedHousehold, month }); financeClient.invalidate();setRefreshKey(value=>value+1);}} onClose={()=>{setShowImport(false);setImportDraft({ dirty: false, busy: false });}}/></Suspense></div>}
       {confirmedImport?.householdId === selectedHousehold && confirmedImport.month === month && <StatusNotice tone="success" message="Importação concluída. Os gastos foram confirmados pelo servidor." onClose={() => setConfirmedImport(null)}/>}
       {notice && <StatusNotice message={notice.message} tone={notice.tone} onClose={() => setNoticeState(null)}/>}
       {isPending("setHouseholdIncome") || loadedQuery !== queryKey ? <LoadingSkeleton/> : queryError ? <div role="alert"><p>{queryError}</p><button className="primary" onClick={()=>{financeClient.invalidate();setRefreshKey(value=>value+1);}}>Tentar novamente</button></div> : <>
@@ -617,7 +678,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
           <label>Valor (R$)<input disabled={isPending("addExpense")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={form.amount} onChange={e => setForm({...form, amount:e.target.value})} required /></label>
           <label className="wide">Onde foi gasto?<input disabled={isPending("addExpense")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Mercado Central" value={form.description} onChange={e => setForm({...form, description:e.target.value})} required /></label>
           <label>Categoria<div className="select-with-add"><select disabled={isPending("addExpense")} value={form.categoryId} onChange={e => setForm({...form, categoryId:e.target.value})}><option value="">Sem categoria</option>{expenseCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button disabled={isPending("addExpense")} className="add-inline" type="button" aria-label="Adicionar categoria de gasto" title="Adicionar categoria de gasto" onClick={()=>setShowExpenseCategoryForm(value=>!value)}>+</button></div></label>
-          {showExpenseCategoryForm && <div className="payment-popover wide"><b>Nova categoria de gasto</b><div><input disabled={isPending("addExpense")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Mercado ou Saúde" value={expenseCategoryName} onChange={e=>setExpenseCategoryName(e.target.value)} required/><button disabled={isPending("addExpense") || isPending("addExpenseCategory")} className="primary" type="button" onClick={event=>void addExpenseCategory(event)}>Adicionar</button><button disabled={isPending("addExpense")} className="secondary" type="button" onClick={()=>{setExpenseCategoryName("");setShowExpenseCategoryForm(false)}}>Cancelar</button></div></div>}
+          {showExpenseCategoryForm && <div className="payment-popover wide"><b>Nova categoria de gasto</b><div><input disabled={isPending("addExpense")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Mercado ou Saúde" value={expenseCategoryName} onChange={e=>setExpenseCategoryName(e.target.value)} required/><button disabled={isPending("addExpense") || isPending("addExpenseCategory")} className="primary" type="button" onClick={event=>void addExpenseCategory(event)}>Adicionar</button><button disabled={isPending("addExpense")} className="secondary" type="button" onClick={()=>{resetExpenseCategoryName("");setShowExpenseCategoryForm(false)}}>Cancelar</button></div></div>}
           <label>Pagamento<div className="select-with-add"><select disabled={isPending("addExpense")} value={form.paymentMethod} onChange={e => setForm({...form, paymentMethod:e.target.value, installments:isCardPayment(e.target.value)?form.installments:"1"})} required><option value="">Selecione um pagamento</option>{payments.map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select><button disabled={isPending("addExpense")} className="add-inline" type="button" aria-label="Adicionar forma de pagamento" title="Adicionar forma de pagamento" onClick={()=>setShowPaymentForm(value=>!value)}>+</button></div></label>
           {showPaymentForm && <div className="payment-popover wide"><b>Nova forma de pagamento</b><div><input disabled={isPending("addExpense")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Pix ou Cartão João" value={paymentForm.name} onChange={e=>setPaymentForm({...paymentForm,name:e.target.value})} required/><label className="check-label"><input disabled={isPending("addExpense")} type="checkbox" checked={paymentForm.isCard} onChange={e=>setPaymentForm({...paymentForm,isCard:e.target.checked})}/> Permite parcelamento</label><button disabled={isPending("addExpense") || isPending("addPayment")} className="primary" type="button" onClick={event=>void addPayment(event)}>Adicionar</button><button disabled={isPending("addExpense")} className="secondary" type="button" onClick={()=>setShowPaymentForm(false)}>Cancelar</button></div></div>}
           {isCardPayment(form.paymentMethod) && <label>Número de parcelas<input disabled={isPending("addExpense")} type="number" inputMode="numeric" min={1} max={MAX_INSTALLMENTS} step={1} value={form.installments} onChange={e=>setForm({...form,installments:e.target.value})} required/><small className="field-help">O valor total será dividido entre os meses.</small></label>}
@@ -625,11 +686,11 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
           <label>Data<input disabled={isPending("addExpense")} type="date" min="2000-01-01" max="2200-12-31" value={form.occurredAt} onChange={e => setForm({...form, occurredAt:e.target.value})} required /></label>
           <button className="primary wide" type="submit" disabled={savingExpense}>{savingExpense ? "Salvando…" : "Salvar gasto"}</button>
         </form></Panel></section>}
-        {tab === "gastos" && <section>{showImport ? <Suspense fallback={<LoadingSkeleton/>}><ImportWorkspace key={`${selectedHousehold}-${month}`} month={month} data={data} householdId={selectedHousehold} onImported={(confirmed)=>{if (confirmed) setConfirmedImport({ householdId: selectedHousehold, month }); financeClient.invalidate();setRefreshKey(value=>value+1);}} onClose={()=>setShowImport(false)}/></Suspense> : <div className="expense-page-actions"><div><b>Migrou de uma planilha ou recebeu a fatura?</b><span>Importe e confira os gastos antes de salvar.</span></div><button className="primary" type="button" onClick={()=>setShowImport(true)}>Importar arquivo</button></div>}<div className="expense-filter"><MobileExpenseFilters key={`${selectedHousehold}:${month}`} applied={{ category: expenseCategory, payment: expensePayment }} categories={expenseCategories} payments={payments} onApply={filters => { setExpenseCategory(filters.category); setExpensePayment(filters.payment); setExpensePage(1); }}/><div className="expense-filter-fields"><label>Filtrar por categoria<select value={expenseCategory} onChange={e=>{setExpenseCategory(e.target.value);setExpensePage(1)}}><option value="all">Todas as categorias</option>{expenseCategories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Filtrar por pagamento<select value={expensePayment} onChange={e=>{setExpensePayment(e.target.value);setExpensePage(1)}}><option value="all">Todos os pagamentos</option>{payments.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div><div className="expense-filter-summary"><span>{filteredExpenses.length} gasto{filteredExpenses.length === 1 ? "" : "s"} no mês</span><strong>{formatMoney(filteredTotal)}</strong></div></div><ExpenseTable filteredEmpty={data.expenses.length > 0 && filteredExpenses.length === 0} expenses={visibleFilteredExpenses} paymentOptions={payments} paymentName={paymentName} onDelete={removeExpense} onEdit={startExpenseEdit}/>{expensePageCount > 1 && <nav className="import-pagination" aria-label="Páginas dos gastos"><button className="secondary" type="button" disabled={safeExpensePage === 1} onClick={()=>setExpensePage(safeExpensePage - 1)}>Anterior</button><span>Página {safeExpensePage} de {expensePageCount}</span><button className="secondary" type="button" disabled={safeExpensePage === expensePageCount} onClick={()=>setExpensePage(safeExpensePage + 1)}>Próxima</button></nav>}</section>}
-        {tab === "nova-entrada" && data.household?.allowIncome && <section className="narrow"><Panel className="mobile-form-panel" title="Adicionar entrada" eyebrow="Receita"><form className="income-form" onSubmit={addIncome} aria-busy={savingIncome}><label>Valor (R$)<input disabled={isPending("addIncome")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={incomeForm.amount} onChange={event=>setIncomeForm({...incomeForm,amount:event.target.value})} required/></label><label>Descrição<input disabled={isPending("addIncome")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Salário" value={incomeForm.description} onChange={event=>setIncomeForm({...incomeForm,description:event.target.value})} required/></label><label>Categoria<div className="select-with-add"><select disabled={isPending("addIncome")} value={incomeForm.categoryId} onChange={event=>setIncomeForm({...incomeForm,categoryId:event.target.value})} required><option value="">Selecione uma categoria</option>{incomeCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select><button disabled={isPending("addIncome")} className="add-inline" type="button" aria-label="Adicionar categoria de entrada" title="Adicionar categoria de entrada" onClick={()=>setShowIncomeCategoryForm(value=>!value)}>+</button></div></label>{showIncomeCategoryForm && <div className="payment-popover"><b>Nova categoria de entrada</b><div><input disabled={isPending("addIncome")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Salário ou Benefício" value={incomeCategoryName} onChange={event=>setIncomeCategoryName(event.target.value)} required/><button disabled={isPending("addIncome") || isPending("addIncomeCategory")} className="primary" type="button" onClick={event=>void addIncomeCategory(event)}>Adicionar</button><button disabled={isPending("addIncome")} className="secondary" type="button" onClick={()=>{setIncomeCategoryName("");setShowIncomeCategoryForm(false)}}>Cancelar</button></div></div>}<label>Quem lançou?<select disabled={isPending("addIncome")} value={incomeForm.person || data.currentMember} onChange={event=>setIncomeForm({...incomeForm,person:event.target.value})} required><option value="">Selecione</option>{data.members.map(member=><option key={member.id} value={member.name}>{member.name}</option>)}</select></label><label>Data<input disabled={isPending("addIncome")} type="date" min="2000-01-01" max="2200-12-31" value={incomeForm.occurredAt} onChange={event=>setIncomeForm({...incomeForm,occurredAt:event.target.value})} required/></label><button className="primary" type="submit" disabled={savingIncome}>{savingIncome ? "Salvando…" : "Salvar entrada"}</button></form></Panel></section>}
+        {tab === "gastos" && <section>{showImport ? null : <div className="expense-page-actions"><div><b>Migrou de uma planilha ou recebeu a fatura?</b><span>Importe e confira os gastos antes de salvar.</span></div><button className="primary" type="button" onClick={()=>setShowImport(true)}>Importar arquivo</button></div>}<div className="expense-filter"><MobileExpenseFilters key={`${selectedHousehold}:${month}`} applied={{ category: expenseCategory, payment: expensePayment }} categories={expenseCategories} payments={payments} onApply={filters => { setExpenseCategory(filters.category); setExpensePayment(filters.payment); setExpensePage(1); }}/><div className="expense-filter-fields"><label>Filtrar por categoria<select value={expenseCategory} onChange={e=>{setExpenseCategory(e.target.value);setExpensePage(1)}}><option value="all">Todas as categorias</option>{expenseCategories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Filtrar por pagamento<select value={expensePayment} onChange={e=>{setExpensePayment(e.target.value);setExpensePage(1)}}><option value="all">Todos os pagamentos</option>{payments.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div><div className="expense-filter-summary"><span>{filteredExpenses.length} gasto{filteredExpenses.length === 1 ? "" : "s"} no mês</span><strong>{formatMoney(filteredTotal)}</strong></div></div><ExpenseTable filteredEmpty={data.expenses.length > 0 && filteredExpenses.length === 0} expenses={visibleFilteredExpenses} paymentOptions={payments} paymentName={paymentName} onDelete={removeExpense} onEdit={startExpenseEdit}/>{expensePageCount > 1 && <nav className="import-pagination" aria-label="Páginas dos gastos"><button className="secondary" type="button" disabled={safeExpensePage === 1} onClick={()=>setExpensePage(safeExpensePage - 1)}>Anterior</button><span>Página {safeExpensePage} de {expensePageCount}</span><button className="secondary" type="button" disabled={safeExpensePage === expensePageCount} onClick={()=>setExpensePage(safeExpensePage + 1)}>Próxima</button></nav>}</section>}
+        {tab === "nova-entrada" && data.household?.allowIncome && <section className="narrow"><Panel className="mobile-form-panel" title="Adicionar entrada" eyebrow="Receita"><form className="income-form" onSubmit={addIncome} aria-busy={savingIncome}><label>Valor (R$)<input disabled={isPending("addIncome")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={incomeForm.amount} onChange={event=>setIncomeForm({...incomeForm,amount:event.target.value})} required/></label><label>Descrição<input disabled={isPending("addIncome")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Salário" value={incomeForm.description} onChange={event=>setIncomeForm({...incomeForm,description:event.target.value})} required/></label><label>Categoria<div className="select-with-add"><select disabled={isPending("addIncome")} value={incomeForm.categoryId} onChange={event=>setIncomeForm({...incomeForm,categoryId:event.target.value})} required><option value="">Selecione uma categoria</option>{incomeCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select><button disabled={isPending("addIncome")} className="add-inline" type="button" aria-label="Adicionar categoria de entrada" title="Adicionar categoria de entrada" onClick={()=>setShowIncomeCategoryForm(value=>!value)}>+</button></div></label>{showIncomeCategoryForm && <div className="payment-popover"><b>Nova categoria de entrada</b><div><input disabled={isPending("addIncome")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Salário ou Benefício" value={incomeCategoryName} onChange={event=>setIncomeCategoryName(event.target.value)} required/><button disabled={isPending("addIncome") || isPending("addIncomeCategory")} className="primary" type="button" onClick={event=>void addIncomeCategory(event)}>Adicionar</button><button disabled={isPending("addIncome")} className="secondary" type="button" onClick={()=>{resetIncomeCategoryName("");setShowIncomeCategoryForm(false)}}>Cancelar</button></div></div>}<label>Quem lançou?<select disabled={isPending("addIncome")} value={incomeForm.person || data.currentMember} onChange={event=>setIncomeForm({...incomeForm,person:event.target.value})} required><option value="">Selecione</option>{data.members.map(member=><option key={member.id} value={member.name}>{member.name}</option>)}</select></label><label>Data<input disabled={isPending("addIncome")} type="date" min="2000-01-01" max="2200-12-31" value={incomeForm.occurredAt} onChange={event=>setIncomeForm({...incomeForm,occurredAt:event.target.value})} required/></label><button className="primary" type="submit" disabled={savingIncome}>{savingIncome ? "Salvando…" : "Salvar entrada"}</button></form></Panel></section>}
         {tab === "entradas" && data.household?.allowIncome && <section><div className="income-month-head"><div><span>Entradas do mês</span><strong>{formatMoney(incomeTotal)}</strong></div><small>{data.incomes.length} entrada{data.incomes.length === 1 ? "" : "s"} em {monthLabel}</small></div><Panel title="Entradas por categoria"><Bars rows={incomeByCategory} emptyText="Sem entradas neste mês."/></Panel><div className="income-history"><div className="expense-filter"><label>Filtrar entradas por categoria<select value={incomeCategory} onChange={event=>setIncomeCategory(event.target.value)}><option value="all">Todas as categorias</option>{incomeCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}{data.incomes.some(item=>item.categoryId===null)&&<option value="uncategorized">Sem categoria</option>}</select></label><div className="expense-filter-summary"><span>{filteredIncomes.length} entrada{filteredIncomes.length === 1 ? "" : "s"} no mês</span><strong>{formatMoney(filteredIncomeTotal)}</strong></div></div><Panel title={`Entradas de ${monthLabel}`}><IncomeTable incomes={filteredIncomes} busy={isPending("removeIncome")} onDelete={removeIncome} onEdit={startIncomeEdit}/></Panel></div></section>}
-        {tab === "categorias" && <section className="narrow"><Panel title="Categorias" eyebrow="Organização"><nav className="mobile-section-links mobile-only" aria-label="Atalhos de categorias"><a href="#category-list">Ver categorias</a><a href="#category-name">Nova categoria</a></nav><form aria-busy={isPending("addCategory")} className={`category-form${data.household?.allowIncome ? "" : " expense-only"}`} onSubmit={addCategory}><label className="sr-only" htmlFor="category-name">Nome da categoria</label><input disabled={isPending("addCategory")} id="category-name" maxLength={MAX_CATEGORY_LENGTH} placeholder="Nova categoria" value={categoryName} onChange={e=>setCategoryName(e.target.value)} required/>{data.household?.allowIncome && <select disabled={isPending("addCategory")} aria-label="Usar categoria em" value={categoryKind} onChange={event=>setCategoryKind(event.target.value as CategoryKind)}><option value="expense">Saídas</option><option value="income">Entradas</option></select>}<button disabled={isPending("addCategory")} className="primary">Adicionar</button></form>{data.household?.allowIncome && <div className="category-filter"><span>Mostrar categorias</span><div role="group" aria-label="Filtrar categorias"><button type="button" className={categoryFilter === "income" ? "active" : ""} onClick={()=>setCategoryFilter("income")}>Entradas</button><button type="button" className={categoryFilter === "expense" ? "active" : ""} onClick={()=>setCategoryFilter("expense")}>Saídas</button><button type="button" className={categoryFilter === "all" ? "active" : ""} onClick={()=>setCategoryFilter("all")}>Todas</button></div></div>}<div className="category-list" id="category-list" tabIndex={-1}>{visibleCategories.map(c=>editingCategoryId === c.id ? <form aria-busy={isPending("editCategory")} className="category-edit" key={c.id} onSubmit={editCategory}><input disabled={isPending("editCategory")} autoFocus maxLength={MAX_CATEGORY_LENGTH} value={editingCategoryName} onChange={e=>setEditingCategoryName(e.target.value)} required aria-label={`Novo nome de ${c.name}`}/>{data.household?.allowIncome && <select disabled={isPending("editCategory")} aria-label={`Uso de ${c.name}`} value={editingCategoryKind} onChange={event=>setEditingCategoryKind(event.target.value as CategoryKind)}><option value="expense">Saídas</option><option value="income">Entradas</option></select>}<button disabled={isPending("editCategory")} className="primary" type="submit">Salvar</button><button disabled={isPending("editCategory")} className="secondary" type="button" onClick={()=>setEditingCategoryId(null)}>Cancelar</button></form> : <div className="category-item" key={c.id}><span>{c.name.slice(0,1).toUpperCase()}</span><div className="category-copy"><b>{c.name}</b>{data.household?.allowIncome && <small>{c.kind === "income" ? "Entrada" : "Saída"}</small>}</div><div className="category-actions"><IconButton icon="edit" label={`Editar ${c.name}`} onClick={()=>{setEditingCategoryId(c.id);setEditingCategoryName(c.name);setEditingCategoryKind(c.kind)}}/><IconButton icon="trash" tone="danger" label={`Excluir ${c.name}`} onClick={()=>removeCategory(c.id)}/></div></div>)}{!visibleCategories.length&&<Empty text="Nenhuma categoria neste filtro."/>}</div></Panel></section>}
-        {tab === "admin" && data.isAdmin && <section className="admin-grid"><nav className="mobile-section-links mobile-only" aria-label="Atalhos administrativos"><a href="#admin-members">Integrantes</a><a href="#admin-features">Permissões</a><a href="#admin-create">Nova família</a><a href="#admin-backup">Backup</a></nav><div className="admin-members-panel" id="admin-backup" tabIndex={-1}><AdminBackup /></div><Panel title="Cadastrar nova família" eyebrow="Nova carteira"><form id="admin-create" aria-busy={isPending("createHousehold")} className="admin-form" onSubmit={createHousehold}><label>Nome da família<input disabled={isPending("createHousehold")} autoFocus maxLength={MAX_NAME_LENGTH} placeholder="Ex.: Família Taty e Rildo" value={adminForm.name} onChange={event=>setAdminForm({...adminForm,name:event.target.value})} required/></label><label className="feature-toggle"><input disabled={isPending("createHousehold")} type="checkbox" checked={adminForm.allowIncome} onChange={event=>setAdminForm({...adminForm,allowIncome:event.target.checked})}/><span><b>Permitir entrada e saída de dinheiro</b><small>Adiciona a aba Entradas e o saldo mensal desta família.</small></span></label><div className="admin-members"><div className="admin-members-head"><b>Integrantes iniciais</b><button type="button" className="secondary" disabled={adminForm.members.length >= MAX_MEMBERS} onClick={()=>setAdminForm(current=>({...current,members:[...current.members,{name:"",email:""}]}))}><Icon name="plus"/> Integrante</button></div>{adminForm.members.map((member,index)=><div className="admin-member" key={index}><input disabled={isPending("createHousehold")} maxLength={MAX_NAME_LENGTH} placeholder="Nome" aria-label={`Nome do integrante ${index+1}`} value={member.name} onChange={event=>updateAdminMember(index,"name",event.target.value)}/><input disabled={isPending("createHousehold")} type="email" maxLength={MAX_EMAIL_LENGTH} placeholder="E-mail de acesso" aria-label={`E-mail do integrante ${index+1}`} value={member.email} onChange={event=>updateAdminMember(index,"email",event.target.value)}/>{adminForm.members.length>1&&<IconButton icon="trash" tone="danger" label={`Remover integrante ${index+1}`} onClick={()=>setAdminForm(current=>({...current,members:current.members.filter((_,memberIndex)=>memberIndex!==index)}))}/>}</div>)}</div><button disabled={isPending("createHousehold")} className="primary" type="submit">Criar carteira da família</button></form></Panel><Panel title="Funcionalidades por família" eyebrow="Permissões"><div className="household-settings" id="admin-features" tabIndex={-1}>{data.households.map(household=><label className="feature-toggle" key={household.id}><input type="checkbox" checked={household.allowIncome} onChange={event=>void setHouseholdIncome(household.id,event.target.checked)}/><span><b>{household.name}</b><small>{household.allowIncome ? "Entradas e saídas habilitadas" : "Somente controle de gastos"}</small></span></label>)}</div></Panel><div className="admin-members-panel" id="admin-members" tabIndex={-1}><Panel title={`Integrantes de ${data.household?.name ?? "carteira"}`} eyebrow="Acessos"><form aria-busy={isPending("saveMember")} className="member-manager-form" onSubmit={saveMember}><input disabled={isPending("saveMember")} maxLength={MAX_NAME_LENGTH} placeholder="Nome" aria-label="Nome do integrante" value={memberForm.name} onChange={event=>setMemberForm({...memberForm,name:event.target.value})} required/><input disabled={isPending("saveMember")} type="email" maxLength={MAX_EMAIL_LENGTH} placeholder="E-mail de acesso" aria-label="E-mail do integrante" value={memberForm.email} onChange={event=>setMemberForm({...memberForm,email:event.target.value})} required/><button disabled={isPending("saveMember")} className="primary" type="submit">Adicionar integrante</button></form><div className="managed-members">{data.members.map(member=><div key={member.id}><div><b>{member.name}</b><small>{member.email}</small></div><div className="category-actions"><IconButton icon="edit" label={`Editar ${member.name}`} onClick={()=>setMemberEdit({id:member.id,name:member.name,email:member.email})}/><IconButton icon="trash" tone="danger" label={`Remover ${member.name}`} onClick={()=>void removeMember(member)}/></div></div>)}</div><small className="admin-help">Este painel controla quem pertence à carteira selecionada. Pessoas que não estiverem nesta lista recebem a mensagem de acesso inválido.</small></Panel></div></section>}
+        {tab === "categorias" && <section className="narrow"><Panel title="Categorias" eyebrow="Organização"><nav className="mobile-section-links mobile-only" aria-label="Atalhos de categorias"><a href="#category-list">Ver categorias</a><a href="#category-name">Nova categoria</a></nav><form aria-busy={isPending("addCategory")} className={`category-form${data.household?.allowIncome ? "" : " expense-only"}`} onSubmit={addCategory}><label className="sr-only" htmlFor="category-name">Nome da categoria</label><input disabled={isPending("addCategory")} id="category-name" maxLength={MAX_CATEGORY_LENGTH} placeholder="Nova categoria" value={categoryName} onChange={e=>setCategoryName(e.target.value)} required/>{data.household?.allowIncome && <select disabled={isPending("addCategory")} aria-label="Usar categoria em" value={categoryKind} onChange={event=>setCategoryKind(event.target.value as CategoryKind)}><option value="expense">Saídas</option><option value="income">Entradas</option></select>}<button disabled={isPending("addCategory")} className="primary">Adicionar</button></form>{data.household?.allowIncome && <div className="category-filter"><span>Mostrar categorias</span><div role="group" aria-label="Filtrar categorias"><button type="button" className={categoryFilter === "income" ? "active" : ""} onClick={()=>setCategoryFilter("income")}>Entradas</button><button type="button" className={categoryFilter === "expense" ? "active" : ""} onClick={()=>setCategoryFilter("expense")}>Saídas</button><button type="button" className={categoryFilter === "all" ? "active" : ""} onClick={()=>setCategoryFilter("all")}>Todas</button></div></div>}<div className="category-list" id="category-list" tabIndex={-1}>{visibleCategories.map(c=>editingCategoryId === c.id ? <form aria-busy={isPending("editCategory")} className="category-edit" key={c.id} onSubmit={editCategory}><input disabled={isPending("editCategory")} autoFocus maxLength={MAX_CATEGORY_LENGTH} value={editingCategoryName} onChange={e=>setEditingCategoryName(e.target.value)} required aria-label={`Novo nome de ${c.name}`}/>{data.household?.allowIncome && <select disabled={isPending("editCategory")} aria-label={`Uso de ${c.name}`} value={editingCategoryKind} onChange={event=>setEditingCategoryKind(event.target.value as CategoryKind)}><option value="expense">Saídas</option><option value="income">Entradas</option></select>}<button disabled={isPending("editCategory")} className="primary" type="submit">Salvar</button><button disabled={isPending("editCategory")} className="secondary" type="button" onClick={async()=>{if(await mayDiscard(categoryEditDirty)) setEditingCategoryId(null)}}>Cancelar</button></form> : <div className="category-item" key={c.id}><span>{c.name.slice(0,1).toUpperCase()}</span><div className="category-copy"><b>{c.name}</b>{data.household?.allowIncome && <small>{c.kind === "income" ? "Entrada" : "Saída"}</small>}</div><div className="category-actions"><IconButton icon="edit" label={`Editar ${c.name}`} onClick={async()=>{if(editingCategoryId !== c.id && !await mayDiscard(categoryEditDirty)) return;setEditingCategoryId(c.id);setEditingCategoryName(c.name);setEditingCategoryKind(c.kind)}}/><IconButton icon="trash" tone="danger" label={`Excluir ${c.name}`} onClick={()=>removeCategory(c.id)}/></div></div>)}{!visibleCategories.length&&<Empty text="Nenhuma categoria neste filtro."/>}</div></Panel></section>}
+        {tab === "admin" && data.isAdmin && <section className="admin-grid"><nav className="mobile-section-links mobile-only" aria-label="Atalhos administrativos"><a href="#admin-members">Integrantes</a><a href="#admin-features">Permissões</a><a href="#admin-create">Nova família</a><a href="#admin-backup">Backup</a></nav><div className="admin-members-panel" id="admin-backup" tabIndex={-1}><AdminBackup /></div><Panel title="Cadastrar nova família" eyebrow="Nova carteira"><form id="admin-create" aria-busy={isPending("createHousehold")} className="admin-form" onSubmit={createHousehold}><label>Nome da família<input disabled={isPending("createHousehold")} autoFocus maxLength={MAX_NAME_LENGTH} placeholder="Ex.: Família Taty e Rildo" value={adminForm.name} onChange={event=>setAdminForm({...adminForm,name:event.target.value})} required/></label><label className="feature-toggle"><input disabled={isPending("createHousehold")} type="checkbox" checked={adminForm.allowIncome} onChange={event=>setAdminForm({...adminForm,allowIncome:event.target.checked})}/><span><b>Permitir entrada e saída de dinheiro</b><small>Adiciona a aba Entradas e o saldo mensal desta família.</small></span></label><div className="admin-members"><div className="admin-members-head"><b>Integrantes iniciais</b><button type="button" className="secondary" disabled={adminForm.members.length >= MAX_MEMBERS} onClick={()=>setAdminForm(current=>({...current,members:[...current.members,{name:"",email:""}]}))}><Icon name="plus"/> Integrante</button></div>{adminForm.members.map((member,index)=><div className="admin-member" key={index}><input disabled={isPending("createHousehold")} maxLength={MAX_NAME_LENGTH} placeholder="Nome" aria-label={`Nome do integrante ${index+1}`} value={member.name} onChange={event=>updateAdminMember(index,"name",event.target.value)}/><input disabled={isPending("createHousehold")} type="email" maxLength={MAX_EMAIL_LENGTH} placeholder="E-mail de acesso" aria-label={`E-mail do integrante ${index+1}`} value={member.email} onChange={event=>updateAdminMember(index,"email",event.target.value)}/>{adminForm.members.length>1&&<IconButton icon="trash" tone="danger" label={`Remover integrante ${index+1}`} onClick={()=>setAdminForm(current=>({...current,members:current.members.filter((_,memberIndex)=>memberIndex!==index)}))}/>}</div>)}</div><button disabled={isPending("createHousehold")} className="primary" type="submit">Criar carteira da família</button></form></Panel><Panel title="Funcionalidades por família" eyebrow="Permissões"><div className="household-settings" id="admin-features" tabIndex={-1}>{data.households.map(household=><label className="feature-toggle" key={household.id}><input type="checkbox" checked={household.allowIncome} onChange={event=>void setHouseholdIncome(household.id,event.target.checked)}/><span><b>{household.name}</b><small>{household.allowIncome ? "Entradas e saídas habilitadas" : "Somente controle de gastos"}</small></span></label>)}</div></Panel><div className="admin-members-panel" id="admin-members" tabIndex={-1}><Panel title={`Integrantes de ${data.household?.name ?? "carteira"}`} eyebrow="Acessos"><form aria-busy={isPending("saveMember")} className="member-manager-form" onSubmit={saveMember}><input disabled={isPending("saveMember")} maxLength={MAX_NAME_LENGTH} placeholder="Nome" aria-label="Nome do integrante" value={memberForm.name} onChange={event=>setMemberForm({...memberForm,name:event.target.value})} required/><input disabled={isPending("saveMember")} type="email" maxLength={MAX_EMAIL_LENGTH} placeholder="E-mail de acesso" aria-label="E-mail do integrante" value={memberForm.email} onChange={event=>setMemberForm({...memberForm,email:event.target.value})} required/><button disabled={isPending("saveMember")} className="primary" type="submit">Adicionar integrante</button></form><div className="managed-members">{data.members.map(member=><div key={member.id}><div><b>{member.name}</b><small>{member.email}</small></div><div className="category-actions"><IconButton icon="edit" label={`Editar ${member.name}`} onClick={()=>resetMemberEdit({id:member.id,name:member.name,email:member.email})}/><IconButton icon="trash" tone="danger" label={`Remover ${member.name}`} onClick={()=>void removeMember(member)}/></div></div>)}</div><small className="admin-help">Este painel controla quem pertence à carteira selecionada. Pessoas que não estiverem nesta lista recebem a mensagem de acesso inválido.</small></Panel></div></section>}
         {tab === "relatorio" && <section className="print-area"><div className="report-head"><div><p>RELATÓRIO MENSAL</p><h2>{monthLabel}</h2></div><button className="primary no-print" onClick={()=>window.print()}>Imprimir / salvar PDF</button></div><div className="report-section"><h3>Gastos</h3><ExpenseTable expenses={data.expenses} paymentOptions={payments} paymentName={paymentName} onDelete={removeExpense} readonly/><div className="report-total"><span>Total de gastos</span><strong>{formatMoney(total)}</strong></div></div>{data.household?.allowIncome && <><div className="report-section"><h3>Entradas</h3><IncomeTable incomes={data.incomes} onDelete={removeIncome} readonly/><div className="report-total income-total"><span>Total de entradas</span><strong>{formatMoney(incomeTotal)}</strong></div></div><div className={`report-balance ${balance < 0 ? "negative" : "positive"}`}><div><span>Saldo do mês</span><small>Total de entradas menos total de gastos</small></div><strong>{balance < 0 ? "−" : "+"}{formatMoney(Math.abs(balance))}</strong></div></>}</section>}
       </>}
     </main>
