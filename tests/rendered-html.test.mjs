@@ -10,11 +10,12 @@ test("painel financeiro possui os fluxos essenciais", async () => {
   assert.match(page, /Adicionar forma de pagamento/);
   assert.match(page, /className="add-inline"/);
   assert.doesNotMatch(page, /\["pagamentos","\$","Pagamentos"\]/);
-  assert.match(page, /Imprimir \/ salvar PDF/);
-  assert.match(page, /Total de gastos/);
-  assert.match(page, /Total de entradas/);
-  assert.match(page, /Saldo do mês/);
-  assert.match(page, /IncomeTable incomes={data\.incomes} onDelete={removeIncome} readonly/);
+  const report = await readFile(new URL("../app/components/finance-reports.tsx",import.meta.url),"utf8");
+  assert.match(report, /Imprimir \/ salvar PDF/);
+  assert.match(report, /Total de gastos/);
+  assert.match(report, /Total de entradas/);
+  assert.match(report, /Saldo do mês/);
+  assert.match(report, /IncomeTable incomes={result\.incomes}.*?readonly/);
   assert.match(page, /Categorias/);
   assert.doesNotMatch(page, /\["dinheiro",/);
   assert.doesNotMatch(page, /\["credito",/);
@@ -169,7 +170,7 @@ test("nova entrada permite criar e selecionar categoria de entrada no formulári
 test("novo gasto e edição aceitam sem categoria por padrão", async () => {
   const page = await readFile(new URL("../app/components/finance-dashboard.tsx", import.meta.url), "utf8");
   const api = await readFile(new URL("../app/api/finance/route.ts", import.meta.url), "utf8");
-  const newExpense = page.match(/tab === "novo"[\s\S]*?tab === "gastos"/)?.[0] ?? "";
+  const newExpense = page.match(/\{tab === "novo" && <section[\s\S]*?\{tab === "gastos"/)?.[0] ?? "";
   assert.notEqual(newExpense, "");
   assert.match(newExpense, /<option value="">Sem categoria<\/option>/);
   assert.doesNotMatch(newExpense, /<select value=\{form\.categoryId\}[^>]*required/);

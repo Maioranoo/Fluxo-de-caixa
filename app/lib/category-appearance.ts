@@ -32,3 +32,7 @@ export function resolvedCategoryAppearance(category: { name: string; icon?: stri
   const fallback = categoryAppearance(category.name);
   return { icon: validCategoryIcon(category.icon) ? category.icon : fallback.icon, tone: validCategoryColor(category.color) ? category.color : fallback.tone };
 }
+
+export function categoryChartColor(category: { name: string; color?: string | null; icon?: string | null }) {
+  return ({sage:"#176a52",blue:"#3e587a",gold:"#795e29",plum:"#715178"})[resolvedCategoryAppearance(category).tone];
+}

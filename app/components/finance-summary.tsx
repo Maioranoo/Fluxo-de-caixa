@@ -2,7 +2,7 @@ import { Icon } from "./icons";
 import { EmptyState, Panel } from "./ui";
 import { formatMoney } from "../lib/finance-ui";
 
-type TotalRow = { name: string; total: number };
+type TotalRow = { name: string; total: number; color?: string };
 
 export function Metric({ label, value }: { label: string; value: number }) {
   return <div className="metric"><span>{label}</span><strong>{formatMoney(value)}</strong></div>;
@@ -19,7 +19,7 @@ export function FinancialSummary({ allowIncome, monthLabel, expensesTotal, incom
 
 export function Bars({ rows, emptyText = "Nenhum gasto neste mês." }: { rows: TotalRow[]; emptyText?: string }) {
   const max = Math.max(...rows.map(row => row.total), 1);
-  return <div className="bars" role="list">{rows.map(row => <div key={row.name} role="listitem" aria-label={`${row.name}: ${formatMoney(row.total)}`}><span>{row.name}</span><div className="bar-track"><i style={{ width: `${Math.max(4, row.total / max * 100)}%` }}/></div><b>{formatMoney(row.total)}</b></div>)}{!rows.length && <EmptyState icon="report" title={emptyText} description="Escolha outro período ou adicione um lançamento."/>}</div>;
+  return <div className="bars" role="list">{rows.map(row => <div key={row.name} role="listitem" aria-label={`${row.name}: ${formatMoney(row.total)}`}><span>{row.name}</span><div className="bar-track"><i style={{ backgroundColor: row.color, width: `${Math.max(0, row.total / max * 100)}%` }}/></div><b>{formatMoney(row.total)}</b></div>)}{!rows.length && <EmptyState icon="report" title={emptyText} description="Escolha outro período ou adicione um lançamento."/>}</div>;
 }
 
 export function DistributionPanel({ title, rows, emptyText }: { title: string; rows: TotalRow[]; emptyText?: string }) {
