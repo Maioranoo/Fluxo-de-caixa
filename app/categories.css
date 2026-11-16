@@ -1,0 +1,39 @@
+/* Category management only: financial summaries and transaction lists stay unchanged. */
+@media screen {
+  .app-shell .category-manager .category-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 24px; }
+  .category-manager .category-group { min-width: 0; }
+  .category-manager .category-group h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--ink); font-size: 14px; font-weight: 750; }
+  .category-manager .category-group h3 > span { color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .category-manager .category-group-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .app-shell .category-manager .category-item { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 12px; min-height: 86px; padding: 14px; border-radius: 14px; background: var(--paper); transition: border-color 160ms ease, background-color 160ms ease; }
+  .app-shell .category-manager .category-symbol { width: 46px; height: 46px; border-radius: 13px; }
+  .app-shell .category-manager .tone-sage { color: #176a52; background: #e1f0e8; }
+  .app-shell .category-manager .tone-blue { color: #3e587a; background: #e9eef8; }
+  .app-shell .category-manager .tone-gold { color: #795e29; background: #f8efdc; }
+  .app-shell .category-manager .tone-plum { color: #715178; background: #f1eaf3; }
+  .app-shell .category-manager .category-copy { gap: 5px; }
+  .app-shell .category-manager .category-copy b { overflow: visible; white-space: normal; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; font-weight: 700; }
+  .app-shell .category-manager .category-copy small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .app-shell .category-manager .category-actions { grid-column: auto; display: flex; gap: 4px; }
+  .app-shell .category-manager .category-actions .icon-button { width: 40px; height: 44px; min-width: 40px; }
+  .category-manager .category-item:focus-within { border-color: var(--green); }
+  .category-manager button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .category-manager .category-edit { flex-wrap: wrap; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .category-manager .category-edit input { flex-basis: 180px; }
+}
+@media screen and (hover: hover) {
+  .app-shell .category-manager .category-item:hover { border-color: #9cb8ac; background: #fcfdfb; }
+}
+@media screen and (max-width: 1100px) {
+  .category-manager .category-group-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (max-width: 800px) {
+  .app-shell .category-manager .category-item { grid-template-columns: 46px minmax(0, 1fr) 44px; gap: 12px; padding: 12px; min-height: 112px; }
+  .app-shell .category-manager .category-actions { flex-direction: column; gap: 4px; }
+  .app-shell .category-manager .category-actions .icon-button { width: 44px; min-width: 44px; }
+  .app-shell .category-manager .category-copy b { font-size: 15px; }
+  .app-shell .category-manager .category-group h3 { font-size: 15px; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .app-shell .category-manager .category-item { transition: none; }
+}

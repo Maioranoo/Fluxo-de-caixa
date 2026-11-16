@@ -1,8 +1,14 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter";
+export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter" | "shopping" | "dining" | "car" | "health" | "book" | "sun";
 
 const paths: Record<IconName, React.ReactNode> = {
+  shopping: <><path d="M3 4h2l2 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
+  dining: <><path d="M5 3v6a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-3 3-4 7-4 10h4"/></>,
+  car: <><path d="m5 9 2-5h10l2 5M4 9h16v9H4zM6 18v3M18 18v3M7 13h1M16 13h1"/></>,
+  health: <><path d="M12 21 3.8 13a5.4 5.4 0 0 1 8.2-7 5.4 5.4 0 0 1 8.2 7Z"/><path d="M8 11h3l1-3 2 7 1-4h2"/></>,
+  book: <><path d="M12 5v16M3 4c4-1 7 0 9 1 2-1 5-2 9-1v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></>,
   home: <><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   expenses: <><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 15 3 3m0-3-3 3"/></>,
