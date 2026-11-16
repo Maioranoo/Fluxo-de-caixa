@@ -185,3 +185,12 @@ conteúdo aprovado; confirmar limites reais do plano sem ler dados desnecessári
 conferir a nova área em Safari/desktop e acesso administrativo na hospedagem autorizada;
 definir quem guarda senha/arquivos e quem executará uma recuperação real. A restauração
 local validada não deve ser anunciada como restauração de produção já disponível.
+
+
+## Personalização de categorias — schema 8
+
+A migração 0008 adiciona somente `categories.icon` e `categories.color`, opcionais. Não regrava categorias, IDs ou lançamentos. O exportador inclui ambas as colunas e emite `schemaVersion: 8`; o envelope criptografado `.ffbackup`, AES-GCM e PBKDF2 permanecem inalterados.
+
+Backups de schema 7 continuam aceitos com as verificações de hashes, contagens, relacionamentos e schema completas. O verificador local valida o manifesto primeiro e aplica apenas as migrações versionadas até o schema declarado (7 ou 8) em um destino novo e vazio. Não executa DDL obtido do backup e não restaura em produção. Para atualizar uma cópia restaurada de schema 7, aplique depois a migração aditiva 0008 no ambiente local, preservando a validação anterior.
+
+Rollback de código não remove as novas colunas. Versões anteriores ao suporte ao schema 8 podem recusar novas exportações de backup por incompatibilidade de colunas; não remova as colunas para contornar essa proteção.

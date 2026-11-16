@@ -34,6 +34,8 @@ export const categories = sqliteTable("categories", {
   householdId: integer("household_id").references(() => households.id),
   name: text("name").notNull(),
   kind: text("kind").notNull().default("expense"),
+  icon: text("icon"),
+  color: text("color"),
 }, t => [uniqueIndex("idx_categories_household_name").on(t.householdId, t.name)]);
 
 export const paymentMethods = sqliteTable("payment_methods", {

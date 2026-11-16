@@ -1,6 +1,6 @@
 export type CategoryKind = "expense" | "income";
 export type CategoryFilter = "all" | CategoryKind;
-export type Category = { id: number; name: string; kind: CategoryKind };
+export type Category = { id: number; name: string; kind: CategoryKind; icon?: string | null; color?: string | null };
 export type Member = { id: number; name: string; email: string; role: string };
 export type Payment = { id: number; key: string; name: string; isCard: boolean };
 export type Expense = { id: number; installmentGroupId?: string | null; amountCents: number; description: string | null; categoryId: number | null; category: string | null; paymentMethod: string | null; person: string | null; occurredAt: string | null; referenceMonth: string | null; importBatchId: number | null };

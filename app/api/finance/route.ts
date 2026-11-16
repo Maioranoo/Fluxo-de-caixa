@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { validCategoryIcon, validCategoryColor } from "../../lib/category-appearance";
 import { getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
 import { categories, categoryRules, expenses, householdMembers, households, importBatches, incomes, paymentMethods } from "../../../db/schema";
@@ -50,10 +51,11 @@ export async function POST(request: Request) {
       const name = normalizeCategoryName(body.name), kind = body.kind;
       if (!name) return invalid("A categoria deve conter letras e ter no máximo 60 caracteres.");
       if (!isCategoryKind(kind)) return invalid("Selecione onde a categoria será usada.");
+      if (body.icon != null && !validCategoryIcon(body.icon) || body.color != null && !validCategoryColor(body.color)) return invalid("Selecione uma cor e um ícone válidos.");
       const [household] = await db.select({ allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1);
       if (kind === "income" && !household?.allowIncome) return Response.json({ error: "Categorias de entrada não estão disponíveis para esta carteira." }, { status: 403 });
       try {
-        const [category] = await db.insert(categories).values({ householdId: context.householdId, name, kind }).returning({ id: categories.id, name: categories.name, kind: categories.kind });
+        const [category] = await db.insert(categories).values({ householdId: context.householdId, name, kind, icon: body.icon as string | null | undefined, color: body.color as string | null | undefined }).returning({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon, color: categories.color });
         logger.info("category_created", { operation: "category.create", outcome: "success", durationMs: performance.now() - started });
         return Response.json({ category }, { status: 201 });
       } catch { return Response.json({ error: "Essa categoria já existe nesta família." }, { status: 409 }); }
@@ -163,6 +165,7 @@ export async function PATCH(request: Request) {
       const kind = body.kind, name = normalizeCategoryName(body.name);
       if (!name) return invalid("A categoria deve conter letras e ter no máximo 60 caracteres.");
       if (!isCategoryKind(kind)) return invalid("Selecione onde a categoria será usada.");
+      if (body.icon != null && !validCategoryIcon(body.icon) || body.color != null && !validCategoryColor(body.color)) return invalid("Selecione uma cor e um ícone válidos.");
       const [household] = await db.select({ allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1);
       if (kind === "income" && !household?.allowIncome) return Response.json({ error: "Categorias de entrada não estão disponíveis para esta carteira." }, { status: 403 });
       const [currentCategory] = await db.select({ kind: categories.kind }).from(categories).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).limit(1);
@@ -173,7 +176,7 @@ export async function PATCH(request: Request) {
           : await db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, id))).limit(1);
         if (linked.length) return Response.json({ error: "Essa categoria já possui lançamentos e não pode mudar de tipo." }, { status: 409 });
       }
-      const [category] = await db.update(categories).set({ name, kind }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id, name: categories.name, kind: categories.kind });
+      const [category] = await db.update(categories).set({ name, kind, ...(body.icon !== undefined ? { icon: body.icon as string | null } : {}), ...(body.color !== undefined ? { color: body.color as string | null } : {}) }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon, color: categories.color });
       return category ? Response.json({ category }) : Response.json({ error: "Categoria não encontrada." }, { status: 404 });
     } catch { return Response.json({ error: "Já existe uma categoria com esse nome." }, { status: 409 }); }
   } catch (error) { return accessResponse(error, logger, started); }
@@ -213,7 +216,7 @@ export async function DELETE(request: Request) {
       db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, id))).limit(1),
       db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.householdId, context.householdId), eq(incomes.categoryId, id))).limit(1),
     ]);
-    if (linkedExpenses.length || linkedIncomes.length) return Response.json({ error: "Essa categoria possui lançamentos. Exclua-os antes de apagar a categoria." }, { status: 409 });
+    if (linkedExpenses.length || linkedIncomes.length) return Response.json({ error: "Essa categoria possui lançamentos e não pode ser excluída. Você pode renomeá-la ou reclassificar os lançamentos nas telas de Gastos e Entradas." }, { status: 409 });
     const results = await db.batch([
       db.delete(categoryRules).where(and(eq(categoryRules.householdId, context.householdId), eq(categoryRules.categoryId, id))),
       db.delete(categories).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id }),

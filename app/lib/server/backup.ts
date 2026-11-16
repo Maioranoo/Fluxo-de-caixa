@@ -7,12 +7,15 @@ export const BACKUP_TABLES = tables.map(table => {
   const config = getTableConfig(table);
   return { name: config.name, columns: config.columns.map(c => ({ name: c.name, integer: c.getSQLType() === "integer", required: c.notNull })) };
 });
+function backupTables(version: 7 | 8) {
+  return version === 8 ? BACKUP_TABLES : BACKUP_TABLES.map(t => t.name === "categories" ? { ...t, columns: t.columns.filter(c => c.name !== "icon" && c.name !== "color") } : t);
+}
 export const BACKUP_MAX_ROWS = 20_000;
 export const BACKUP_MAX_BYTES = 1024 * 1024;
 type Cell = string | null;
 type Rows = Cell[][];
 type Snapshot = { rows: Record<string, Rows>; columnOrder: Record<string, string[]>; definitions: Rows; info: Record<string, Rows>; sequences: Rows; unknown: string[] };
-export type Backup = { format: "financas-familia-backup"; version: 1; schemaVersion: 7; createdAt: string; snapshot: Snapshot; counts: Record<string, number>; tableHashes: Record<string, string>; schemaHash: string; integrity: string };
+export type Backup = { format: "financas-familia-backup"; version: 1; schemaVersion: 7 | 8; createdAt: string; snapshot: Snapshot; counts: Record<string, number>; tableHashes: Record<string, string>; schemaHash: string; integrity: string };
 export type BackupDatabase = {
   prepare(sql: string): { bind(...values: (string | number | null)[]): { run(): Promise<unknown> }; first<T>(): Promise<T | null> };
   batch(statements: unknown[]): Promise<unknown[]>;
@@ -30,7 +33,8 @@ export async function backupHash(value: unknown) {
 
 // All counts, schema metadata, sequences and data come from ONE SQLite statement.
 // Counts guard row volume before aggregation. No independent paginated reads.
-export function backupSnapshotSql() {
+export function backupSnapshotSql(schemaVersion: 7 | 8 = 8) {
+  const BACKUP_TABLES = backupTables(schemaVersion);
   const names = BACKUP_TABLES.map(t => literal(t.name)).join(",");
   const counts = BACKUP_TABLES.map(t => `(SELECT count(*) FROM ${quote(t.name)})`).join("+");
   // Conservative UTF-8/JSON escaping bound, evaluated before JSON aggregation.
@@ -50,13 +54,14 @@ export function backupSnapshotSql() {
     SELECT CASE WHEN length(CAST(payload AS BLOB)) <= ${BACKUP_MAX_BYTES} THEN payload ELSE NULL END AS payload FROM snapshot`;
 }
 
-async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
-  const result = await db.prepare(backupSnapshotSql()).first<{ payload: string | null }>();
+async function readSnapshot(db: BackupDatabase, schemaVersion: 7 | 8 = 8): Promise<Snapshot> {
+  const result = await db.prepare(backupSnapshotSql(schemaVersion)).first<{ payload: string | null }>();
   if (!result?.payload || new TextEncoder().encode(result.payload).byteLength > BACKUP_MAX_BYTES) throw new BackupError("O banco excede o limite seguro deste exportador. Nenhum backup parcial foi gerado.", 413);
   return JSON.parse(result.payload) as Snapshot;
 }
 
-function validateSnapshot(snapshot: Snapshot) {
+function validateSnapshot(snapshot: Snapshot, schemaVersion: 7 | 8 = 8) {
+  const BACKUP_TABLES = backupTables(schemaVersion);
   if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupError("Schema desconhecido ou backup incompatível.");
   if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(BACKUP_TABLES.map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
   let count = 0;
@@ -109,12 +114,13 @@ function validateSnapshot(snapshot: Snapshot) {
   }
 }
 
-export async function createBackup(db: BackupDatabase): Promise<Backup> {
-  const snapshot = await readSnapshot(db);
-  validateSnapshot(snapshot);
+export async function createBackup(db: BackupDatabase, schemaVersion: 7 | 8 = 8): Promise<Backup> {
+  const BACKUP_TABLES = backupTables(schemaVersion);
+  const snapshot = await readSnapshot(db, schemaVersion);
+  validateSnapshot(snapshot, schemaVersion);
   const counts = Object.fromEntries(BACKUP_TABLES.map(t => [t.name, snapshot.rows[t.name].length]));
   const tableHashes = Object.fromEntries(await Promise.all(BACKUP_TABLES.map(async t => [t.name, await backupHash(snapshot.rows[t.name])])));
-  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion: 7 as const, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
+  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
   const backup = { ...body, integrity: await backupHash(body) };
   if (new TextEncoder().encode(JSON.stringify(backup)).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Backup excede o limite seguro.", 413);
   return backup;
@@ -124,10 +130,11 @@ export async function validateBackup(text: string): Promise<Backup> {
   if (new TextEncoder().encode(text).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Arquivo excede o limite seguro.");
   let backup: Backup;
   try { backup = JSON.parse(text); } catch { throw new BackupError("Formato de backup inválido."); }
-  if (!backup || backup.format !== "financas-familia-backup" || backup.version !== 1 || backup.schemaVersion !== 7 || typeof backup.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT.*Z$/.test(backup.createdAt) || !Number.isFinite(Date.parse(backup.createdAt))) throw new BackupError("Versão ou manifesto incompatível.");
+  if (!backup || backup.format !== "financas-familia-backup" || backup.version !== 1 || (backup.schemaVersion !== 7 && backup.schemaVersion !== 8) || typeof backup.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT.*Z$/.test(backup.createdAt) || !Number.isFinite(Date.parse(backup.createdAt))) throw new BackupError("Versão ou manifesto incompatível.");
+  const BACKUP_TABLES = backupTables(backup.schemaVersion);
   const { integrity, ...body } = backup;
   if (integrity !== await backupHash(body)) throw new BackupError("Integridade do arquivo inválida.");
-  validateSnapshot(backup.snapshot);
+  validateSnapshot(backup.snapshot, backup.schemaVersion);
   if (backup.schemaHash !== await backupHash([backup.snapshot.definitions, backup.snapshot.info])) throw new BackupError("Integridade do schema inválida.");
   for (const table of BACKUP_TABLES) if (backup.counts[table.name] !== backup.snapshot.rows[table.name].length || backup.tableHashes[table.name] !== await backupHash(backup.snapshot.rows[table.name])) throw new BackupError("Contagem ou hash de tabela inválido.");
   return backup;
@@ -137,8 +144,9 @@ export async function validateBackup(text: string): Promise<Backup> {
 // Target must be freshly initialized and exclusively owned by the local tool.
 export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: string) {
   const backup = await validateBackup(text);
-  const target = await readSnapshot(db);
-  validateSnapshot(target);
+  const BACKUP_TABLES = backupTables(backup.schemaVersion);
+  const target = await readSnapshot(db, backup.schemaVersion);
+  validateSnapshot(target, backup.schemaVersion);
   if (Object.values(target.rows).some(rows => rows.length)) throw new BackupError("Restauração exige banco local vazio; mesclagem não é permitida.");
   if (backup.schemaHash !== await backupHash([target.definitions, target.info])) throw new BackupError("Schema do destino incompatível.");
   const statements = [];
@@ -153,7 +161,7 @@ export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: st
   statements.push(db.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${BACKUP_TABLES.map(t => literal(t.name)).join(",")})`).bind());
   for (const [name, seq] of backup.snapshot.sequences) statements.push(db.prepare("INSERT INTO sqlite_sequence(name,seq) VALUES (?,CAST(? AS INTEGER))").bind(name, seq));
   await db.batch(statements); // One atomic D1 transaction; no chunked commits.
-  const restored = await createBackup(db);
+  const restored = await createBackup(db, backup.schemaVersion);
   if (JSON.stringify(restored.snapshot) !== JSON.stringify(backup.snapshot)) throw new BackupError("Verificação do banco restaurado falhou; descarte o destino local.");
   return { counts: restored.counts, verified: true };
 }
