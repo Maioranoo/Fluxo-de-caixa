@@ -29,6 +29,7 @@ export class BackupSnapshotError extends BackupError {
       snapshotPresent: !!snapshot,
       unknownIsArray: Array.isArray(snapshot?.unknown),
       unknownCount: Array.isArray(snapshot?.unknown) ? snapshot.unknown.length : null,
+      unknownTableNames: Array.isArray(snapshot?.unknown) ? snapshot.unknown.filter(name => typeof name === "string") : null,
       definitionsIsArray: Array.isArray(snapshot?.definitions),
       sequencesIsArray: Array.isArray(snapshot?.sequences),
     };

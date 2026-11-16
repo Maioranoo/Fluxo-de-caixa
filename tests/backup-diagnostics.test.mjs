@@ -8,7 +8,7 @@ const request = () => new Request("https://app.example/api/admin/backup", { meth
 const database = snapshot => ({ prepare: () => ({ first: async () => ({ payload: JSON.stringify(snapshot) }) }) });
 const authorize = async () => ({ isAdmin: true });
 const call = (snapshot, flag) => backupResponse(request(), authorize, () => database(snapshot), flag);
-const broken = { unknown: ["sensitive-table-marker"], definitions: [["sensitive-ddl-marker"]], sequences: [], rows: { secret: "sensitive-record-marker" } };
+const broken = { unknown: ["fixture_unknown_table"], definitions: [["sensitive-ddl-marker"]], sequences: [], rows: { secret: "sensitive-record-marker" } };
 
 test("diagnostics are disabled by default and require the exact enabled value", async () => {
   for (const flag of [undefined, () => "false", () => true]) {
@@ -18,7 +18,7 @@ test("diagnostics are disabled by default and require the exact enabled value", 
   }
 });
 
-test("enabled diagnostics contain exactly five safe indicators and preserve the error", async () => {
+test("enabled diagnostics contain only the indicators and unknown table names", async () => {
   for (const snapshot of [null, broken, { unknown: "secret", definitions: {}, sequences: null }, { unknown: [], definitions: [], sequences: {} }]) {
     const response = await call(snapshot, () => "true");
     assert.equal(response.status, 422);
@@ -28,11 +28,21 @@ test("enabled diagnostics contain exactly five safe indicators and preserve the 
       snapshotPresent: !!snapshot,
       unknownIsArray: Array.isArray(snapshot?.unknown),
       unknownCount: Array.isArray(snapshot?.unknown) ? snapshot.unknown.length : null,
+      unknownTableNames: Array.isArray(snapshot?.unknown) ? snapshot.unknown.filter(name => typeof name === "string") : null,
       definitionsIsArray: Array.isArray(snapshot?.definitions),
       sequencesIsArray: Array.isArray(snapshot?.sequences),
     } });
     assert.doesNotMatch(JSON.stringify(body), /sensitive|secret/);
   }
+});
+
+test("malformed unknown entries cannot expose nested records or DDL", async () => {
+  const response = await call({ ...broken, unknown: ["fixture_unknown_table", { email: "sensitive-record-marker" }, null, 42] }, () => "true");
+  assert.equal(response.status, 422);
+  const body = await response.json();
+  assert.deepEqual(body.diagnostics.unknownTableNames, ["fixture_unknown_table"]);
+  assert.equal(body.diagnostics.unknownCount, 4);
+  assert.doesNotMatch(JSON.stringify(body), /sensitive|email|secret/);
 });
 
 test("non-admin cannot reach diagnostics or database", async () => {
