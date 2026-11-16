@@ -217,12 +217,9 @@
   .app-shell .dialog-heading p { font-size: 14px; line-height: 1.6; }
   .app-shell .modal-actions { flex-wrap: wrap; gap: 10px; }
   .app-shell .modal-actions > button { flex: 1 1 120px; }
+  .app-shell .mobile-income-history { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 12px; }
   .app-shell .mobile-action-grid { grid-template-columns: minmax(0,1fr); }
   .app-shell .mobile-action-grid .mobile-expense-action { color: var(--red); }
-  .app-shell .mobile-more-options { display: grid; gap: 10px; }
-  .app-shell .mobile-more-options > button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); font-size: 15px; text-align: left; }
-  .app-shell .mobile-more-options > button svg { color: var(--green); flex-shrink: 0; }
-  .app-shell .mobile-more-options label { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; }
 }
 
 @media screen and (max-width: 359px) {

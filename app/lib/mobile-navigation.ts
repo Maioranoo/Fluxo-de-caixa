@@ -6,7 +6,7 @@ export const mobileNavigationItems: { id: string; icon: IconName; label: string 
   { id: "gastos", icon: "expenses", label: "Gastos" },
   { id: "lancar", icon: "plus", label: "Lançar" },
   { id: "relatorio", icon: "report", label: "Relatórios" },
-  { id: "mais", icon: "more", label: "Mais" },
+  { id: "categorias", icon: "categories", label: "Categorias" },
 ];
 
 export function mobileLaunchTarget(allowIncome: boolean) {
@@ -15,5 +15,5 @@ export function mobileLaunchTarget(allowIncome: boolean) {
 
 export function mobileActiveDestination(tab: string) {
   if (tab === "novo" || tab === "nova-entrada") return "lancar";
-  return ["categorias", "admin", "entradas"].includes(tab) ? "mais" : tab;
+  return tab === "entradas" ? "lancar" : tab;
 }
