@@ -15,11 +15,13 @@ const compiledModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(require, compiledModule, compiledModule.exports);
 const { FinancialSummary, MobileMoreOptions, MobileNavigation, StatusNotice } = compiledModule.exports;
 
-test("mobile keeps four destinations and launches expenses directly without income", () => {
-  assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "mais"]);
+test("mobile keeps five destinations and launches expenses directly without income", () => {
+  assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "relatorio", "mais"]);
+  assert.equal(mobileActiveDestination("relatorio"), "relatorio");
+  assert.equal(mobileNavigationItems[3].label, "Relatórios");
   assert.equal(mobileLaunchTarget(false), "novo");
   assert.equal(mobileLaunchTarget(true), "launch");
-  for (const tab of ["categorias", "relatorio", "admin", "entradas"]) assert.equal(mobileActiveDestination(tab), "mais");
+  for (const tab of ["categorias", "admin", "entradas"]) assert.equal(mobileActiveDestination(tab), "mais");
   assert.equal(mobileActiveDestination("novo"), "lancar");
 });
 
@@ -52,7 +54,7 @@ test("mobile menu exposes existing destinations according to income/admin permis
 
 test("launch is an action rather than a current page in the mobile navigation", () => {
   const html = renderToStaticMarkup(createElement(MobileNavigation, { items: mobileNavigationItems, tab: "lancar", onNavigate() {} }));
-  assert.equal((html.match(/<button/g) ?? []).length, 4);
+  assert.equal((html.match(/<button/g) ?? []).length, 5);
   assert.doesNotMatch(html, /aria-current="page"/);
 });
 

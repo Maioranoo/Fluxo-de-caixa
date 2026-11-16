@@ -199,18 +199,18 @@
     left: 0;
     right: 0;
     bottom: 0;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
     background: var(--paper);
     box-shadow: none;
   }
-  .app-shell .mobile-bottom-nav button { min-height: 62px; padding: 8px 2px; font-size: 12px; gap: 7px; color: var(--mobile-muted); }
+  .app-shell .mobile-bottom-nav button { min-height: 62px; min-width: 0; padding: 8px 2px; font-size: clamp(10px, 2.7vw, 12px); gap: 7px; color: var(--mobile-muted); }
   .app-shell .mobile-bottom-nav button.active { color: var(--green); background: var(--green-soft); }
-  .app-shell .mobile-bottom-nav button.main-action { color: #fff; background: var(--green); }
+  .app-shell .mobile-bottom-nav button.main-action { color: #fff; background: #a8323e; }
   .app-shell .mobile-bottom-nav svg { width: 22px; height: 22px; }
   .app-shell .edit-modal { width: min(560px,100%); padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px; }
   .app-shell .dialog-heading h2, .app-shell .edit-modal > h2 { font-size: 22px; overflow-wrap: anywhere; }
