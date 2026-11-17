@@ -1,15 +1,19 @@
+"use client";
+
+import { useId, useState } from "react";
 import { Icon } from "./icons";
 import { EmptyState, Panel } from "./ui";
 import { formatMoney } from "../lib/finance-ui";
 
-type RecentTransaction = { id: number; occurredAt: string; description: string; amountCents: number };
+type RecentTransaction = { id: number; occurredAt: string | null; description: string | null; amountCents: number; category?: string | null; paymentMethod?: string | null };
 
 export function latestTransactions(rows: RecentTransaction[]) {
-  return [...rows].sort((a,b) => b.occurredAt.localeCompare(a.occurredAt) || b.id-a.id).slice(0,3);
+  return [...rows].sort((a,b) => (b.occurredAt ?? "").localeCompare(a.occurredAt ?? "") || b.id-a.id).slice(0,3);
 }
 
-function RecentTransactions({ rows, kind }: { rows: RecentTransaction[]; kind: "gastos" | "entradas" }) {
-  return <details className="summary-recent"><summary>Mostrar {kind === "gastos" ? "últimos gastos" : "últimas entradas"}<Icon name="chevronRight"/></summary>{rows.length ? <ul aria-label={`Últimos ${kind} do período`}>{latestTransactions(rows).map(row=><li key={row.id}><div className="recent-description">{row.description || "Sem descrição"}</div><div className="recent-meta"><time dateTime={row.occurredAt}>{row.occurredAt.slice(0,10).split("-").reverse().join("/")}</time><b>{formatMoney(row.amountCents)}</b></div></li>)}</ul> : <p>Nenhum{kind === "gastos" ? " gasto" : "a entrada"} neste período.</p>}</details>;
+function RecentTransactions({ rows, kind, id, paymentName }: { rows: RecentTransaction[]; kind: "gastos" | "entradas"; id: string; paymentName?: (key: string | null) => string }) {
+  const label = kind === "gastos" ? "Gastos recentes" : "Entradas recentes";
+  return <section className={`summary-recents ${kind}`} id={id} aria-labelledby={`${id}-title`}><h2 id={`${id}-title`}>{label}</h2>{rows.length ? <ul>{latestTransactions(rows).map(row=><li key={row.id}><div className="recent-icon" aria-hidden="true"><Icon name={kind === "gastos" ? "arrowUp" : "arrowDown"}/></div><div className="recent-copy"><b>{row.description || "Sem descrição"}</b><div>{row.category || "Sem categoria"}{row.paymentMethod && paymentName && <> · {paymentName(row.paymentMethod)}</>}</div><small>{row.occurredAt ? <time dateTime={row.occurredAt}>{row.occurredAt.slice(0,10).split("-").reverse().join("/")}</time> : "Sem data"}</small></div><strong className="recent-amount">{kind === "entradas" ? "+ " : ""}{formatMoney(row.amountCents)}</strong></li>)}</ul> : <p>Nenhum{kind === "gastos" ? " gasto" : "a entrada"} neste período.</p>}</section>;
 }
 
 type TotalRow = { name: string; total: number; color?: string };
@@ -18,13 +22,21 @@ export function Metric({ label, value }: { label: string; value: number }) {
   return <div className="metric"><span>{label}</span><strong>{formatMoney(value)}</strong></div>;
 }
 
-export function FinancialSummary({ allowIncome, monthLabel, expensesTotal, incomeTotal, balance, expenseCount, incomeCount, expenses = [], incomes = [] }: { allowIncome: boolean; monthLabel: string; expensesTotal: number; incomeTotal: number; balance: number; expenseCount: number; incomeCount: number; expenses?: RecentTransaction[]; incomes?: RecentTransaction[] }) {
-  if (!allowIncome) return <div className="hero-card" data-tone="negative"><div className="summary-card-icon"><Icon name="arrowUp"/></div><div><small>Gastos em {monthLabel}</small><strong>{formatMoney(expensesTotal)}</strong><span>{expenseCount} lançamento{expenseCount === 1 ? "" : "s"} no período</span><RecentTransactions rows={expenses} kind="gastos"/></div></div>;
-  return <div className="summary-finance-grid">
+export function FinancialSummary({ allowIncome, monthLabel, expensesTotal, incomeTotal, balance, expenseCount, incomeCount, expenses = [], incomes = [], paymentName }: { allowIncome: boolean; monthLabel: string; expensesTotal: number; incomeTotal: number; balance: number; expenseCount: number; incomeCount: number; expenses?: RecentTransaction[]; incomes?: RecentTransaction[]; paymentName?: (key: string | null) => string }) {
+  const [showExpenses, setShowExpenses] = useState(false);
+  const [showIncomes, setShowIncomes] = useState(false);
+  const recentId = useId();
+  const toggle = (kind: "gastos" | "entradas") => {
+    const open = kind === "gastos" ? showExpenses : showIncomes;
+    return <button type="button" className="summary-recent-toggle" aria-expanded={open} aria-controls={`${recentId}-${kind}`} onClick={()=>kind === "gastos" ? setShowExpenses(!open) : setShowIncomes(!open)}>{open ? "Esconder" : "Mostrar"} {kind === "gastos" ? "últimos gastos" : "últimas entradas"}<Icon name="chevronRight"/></button>;
+  };
+  const recentLists = <>{allowIncome && showIncomes && <RecentTransactions rows={incomes} kind="entradas" id={`${recentId}-entradas`}/>} {showExpenses && <RecentTransactions rows={expenses} kind="gastos" id={`${recentId}-gastos`} paymentName={paymentName}/>}</>;
+  if (!allowIncome) return <> <div className="hero-card" data-tone="negative"><div className="summary-card-icon"><Icon name="arrowUp"/></div><div><small>Gastos em {monthLabel}</small><strong>{formatMoney(expensesTotal)}</strong><span>{expenseCount} lançamento{expenseCount === 1 ? "" : "s"} no período</span>{toggle("gastos")}</div></div>{recentLists}</>;
+  return <><div className="summary-finance-grid">
     <article className={`summary-money balance ${balance < 0 ? "negative" : "positive"}`} data-tone={balance < 0 ? "negative" : "positive"}><span className="summary-card-icon"><Icon name={balance < 0 ? "arrowDown" : "wallet"}/></span><small>Saldo em {monthLabel}</small><strong>{balance < 0 ? "−" : "+"} {formatMoney(Math.abs(balance))}</strong><span>Entradas menos gastos</span></article>
-    <article className="summary-money incomes" data-tone="positive"><span className="summary-card-icon"><Icon name="arrowDown"/></span><small>Entradas</small><strong>+ {formatMoney(incomeTotal)}</strong><span>{incomeCount} entrada{incomeCount === 1 ? "" : "s"}</span><RecentTransactions rows={incomes} kind="entradas"/></article>
-    <article className="summary-money expenses" data-tone="negative"><span className="summary-card-icon"><Icon name="arrowUp"/></span><small>Gastos</small><strong>{formatMoney(expensesTotal)}</strong><span>{expenseCount} gasto{expenseCount === 1 ? "" : "s"}</span><RecentTransactions rows={expenses} kind="gastos"/></article>
-  </div>;
+    <article className="summary-money incomes" data-tone="positive"><span className="summary-card-icon"><Icon name="arrowDown"/></span><small>Entradas</small><strong>+ {formatMoney(incomeTotal)}</strong><span>{incomeCount} entrada{incomeCount === 1 ? "" : "s"}</span>{toggle("entradas")}</article>
+    <article className="summary-money expenses" data-tone="negative"><span className="summary-card-icon"><Icon name="arrowUp"/></span><small>Gastos</small><strong>{formatMoney(expensesTotal)}</strong><span>{expenseCount} gasto{expenseCount === 1 ? "" : "s"}</span>{toggle("gastos")}</article>
+  </div>{recentLists}</>;
 }
 
 export function Bars({ rows, emptyText = "Nenhum gasto neste mês." }: { rows: TotalRow[]; emptyText?: string }) {

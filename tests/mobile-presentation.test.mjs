@@ -8,12 +8,12 @@ const require = createRequire(import.meta.url);
 const { createElement } = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const compiled = buildSync({
-  stdin: { contents: 'export { StatusNotice } from "./app/components/ui"; export { FinancialSummary } from "./app/components/finance-summary"; export { MobileNavigation } from "./app/components/app-shell";', resolveDir: process.cwd() },
+  stdin: { contents: 'export { StatusNotice } from "./app/components/ui"; export { FinancialSummary, latestTransactions } from "./app/components/finance-summary"; export { MobileNavigation } from "./app/components/app-shell";', resolveDir: process.cwd() },
   bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", packages: "external",
 });
 const compiledModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(require, compiledModule, compiledModule.exports);
-const { FinancialSummary, MobileNavigation, StatusNotice } = compiledModule.exports;
+const { FinancialSummary, MobileNavigation, StatusNotice, latestTransactions } = compiledModule.exports;
 
 test("mobile keeps five destinations and launches expenses directly without income", () => {
   assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "relatorio", "categorias"]);
@@ -71,15 +71,19 @@ test("notice severity is explicit regardless of the wording", () => {
 });
 
 
-test("summary expands the latest three rows inline without navigation or hidden income", () => {
-  const expenses = [1,4,2,3].map(id=>({id, occurredAt:"2026-11-"+String(id).padStart(2,"0"), description:"Compra "+id, amountCents:id*100}));
+test("summary toggles accessible recent sections without navigating or revealing income in expense-only mode", () => {
   for (const allowIncome of [false,true]) {
-    const html=renderToStaticMarkup(createElement(FinancialSummary,{allowIncome,monthLabel:"Novembro",expensesTotal:1000,incomeTotal:0,balance:0,expenseCount:4,incomeCount:0,expenses}));
-    assert.match(html, /<details class="summary-recent"><summary>Mostrar últimos gastos/);
-    assert.doesNotMatch(html, /Compra 1|Mostrar todos|<a /);
-    assert.ok(html.indexOf("Compra 4") < html.indexOf("Compra 3"));
-    assert.ok(html.indexOf("Compra 3") < html.indexOf("Compra 2"));
-    assert.equal(html.includes("Mostrar últimas entradas"),allowIncome);
-    assert.equal((html.match(/<li>/g)??[]).length,3);
+    const html=renderToStaticMarkup(createElement(FinancialSummary,{allowIncome,monthLabel:"Novembro",expensesTotal:1000,incomeTotal:0,balance:0,expenseCount:4,incomeCount:0}));
+    assert.match(html,/aria-expanded="false"/);
+    assert.match(html,/últimos gastos/);
+    assert.equal(html.includes("últimas entradas"),allowIncome);
+    assert.doesNotMatch(html,/<details|<a |summary-recents/);
   }
+});
+
+test("recent selection keeps the latest three, tolerates undated imported expenses and does not mutate input", () => {
+  const rows=[{id:1,occurredAt:null},{id:2,occurredAt:"2026-11-01"},{id:3,occurredAt:"2026-11-03"},{id:4,occurredAt:"2026-11-03"}];
+  assert.deepEqual(latestTransactions(rows).map(row=>row.id),[4,3,2]);
+  assert.deepEqual(rows.map(row=>row.id),[1,2,3,4]);
+  assert.deepEqual(latestTransactions([]),[]);
 });
