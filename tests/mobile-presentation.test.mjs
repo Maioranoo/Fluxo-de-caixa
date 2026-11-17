@@ -71,12 +71,15 @@ test("notice severity is explicit regardless of the wording", () => {
 });
 
 
-test("summary offers the existing lists independently, including empty months and expense-only families", () => {
-  for (const allowIncome of [false, true]) for (const count of [0, 6]) {
-    const html = renderToStaticMarkup(createElement(FinancialSummary, { allowIncome, monthLabel: "Novembro", expensesTotal: 0, incomeTotal: 0, balance: 0, expenseCount: count, incomeCount: count, onShowExpenses() {}, onShowIncomes() {} }));
-    assert.equal((html.match(/Mostrar todos<svg/g) ?? []).length, allowIncome ? 2 : 1);
-    assert.match(html, /aria-label="Mostrar todas as despesas"/);
-    assert.equal(html.includes('aria-label="Mostrar todas as receitas"'), allowIncome);
-    assert.doesNotMatch(html, /balance[^>]*>[\s\S]*?Mostrar todos[\s\S]*?Entradas menos gastos/);
+test("summary expands the latest three rows inline without navigation or hidden income", () => {
+  const expenses = [1,4,2,3].map(id=>({id, occurredAt:"2026-11-"+String(id).padStart(2,"0"), description:"Compra "+id, amountCents:id*100}));
+  for (const allowIncome of [false,true]) {
+    const html=renderToStaticMarkup(createElement(FinancialSummary,{allowIncome,monthLabel:"Novembro",expensesTotal:1000,incomeTotal:0,balance:0,expenseCount:4,incomeCount:0,expenses}));
+    assert.match(html, /<details class="summary-recent"><summary>Mostrar últimos gastos/);
+    assert.doesNotMatch(html, /Compra 1|Mostrar todos|<a /);
+    assert.ok(html.indexOf("Compra 4") < html.indexOf("Compra 3"));
+    assert.ok(html.indexOf("Compra 3") < html.indexOf("Compra 2"));
+    assert.equal(html.includes("Mostrar últimas entradas"),allowIncome);
+    assert.equal((html.match(/<li>/g)??[]).length,3);
   }
 });
