@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-14",
+  "method": "Auditoria estática focada e documentação oficial; metadados Sites somente leitura, sem respostas brutas/segredos.",
+  "applicationRequestsMade": 0,
+  "productionDatabaseAccess": false,
+  "runtimeSecretsRead": false,
+  "testsOrBuildsRun": false,
+  "sourceHashes": {
+    "app/lib/server/trusted-identity.ts": "fe36cbd93dee764051e14644b3e15651c94caf4fd92d95a899245bbe6caa06aa",
+    "db/tenancy.ts": "d38341bdb69085584673f796781d08cb2881c0d225ec8f2287e60d6466cb5c19",
+    "worker/index.ts": "ecc2163f6b3c2c65fbbabf07473de8014630a649babefddcf88afa03a44c4675",
+    "app/page.tsx": "3473c6181804b505c96372b11ebd674aa88c2ac1055fab0ee8cd6067ad86d23d",
+    "app/chatgpt-auth.ts": "ee64400105bd460660e53e9b295a34039187cfe45beb761c8a97465918245e4e",
+    "app/lib/server/observability/request-context.ts": "11ab63f49507956dd21cecbb7122613af8a43afb6aa8ae51aa67a4010ab20a8b",
+    "app/lib/server/http-security.ts": "395988e3e89f28fabb72a66065d784542ca10636c2ab564f50648b477806c8f3",
+    "app/lib/server/finance-data.ts": "1cc3f171c70f2c9fe5348ec99a230504736709a4f0eb71bf48a6cdaa7604c2a5",
+    "app/api/finance/route.ts": "2179ca6b241afc4f389151d61efb2f91136a8dba85d02474df62f8d5ae16795f",
+    "app/api/admin/households/route.ts": "893b1d878ad085a31ba0e2704cff85f42dba8c03b10fa635ae3248b406c65fb2",
+    "app/api/imports/route.ts": "9b35648392b05568107a84830e4f6b7ca2a1b17bc8ff33f7f75584f01bb27451",
+    "app/api/imports/preview/route.ts": "edf615cfa16d463ef9c78fb651fe1e260f43331fc25d59587c25bc0b6fb35d40",
+    "app/lib/validation.ts": "49083fda378b21a07bbc9451e83c56f456c8fe2dbf00136ba68c62141ed6962a",
+    "vite.config.ts": "f617e863e3b41dd17e1d759b661c78e103b518c3873d7ac7c050121a4c768fd6",
+    "build/environment-policy.ts": "93232baafb9e00a29b1cff62da89b1df8db623afd2b944c7f1a5263de4a40a0c"
+  },
+  "officialSources": [
+    "https://learn.chatgpt.com/docs/sites/data-and-connections.md",
+    "https://learn.chatgpt.com/docs/sites/managing-a-site",
+    "https://developers.cloudflare.com/workers/configuration/routing/workers-dev/"
+  ]
+}

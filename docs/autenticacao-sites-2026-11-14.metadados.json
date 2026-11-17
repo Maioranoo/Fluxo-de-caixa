@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-14",
+  "scope": "Consulta somente leitura de metadados Sites; projeção sem credenciais, emails ou IDs de usuários.",
+  "verified": true,
+  "status": "active",
+  "access_mode": "custom",
+  "hasAccessPolicy": true,
+  "hasAuthClientId": true,
+  "hasLiveUrl": true,
+  "currentHostname": "painel-financas.maioranoo.chatgpt.site",
+  "expectedHostname": null,
+  "externalVisitorCount": 5,
+  "currentUserRole": "owner"
+}

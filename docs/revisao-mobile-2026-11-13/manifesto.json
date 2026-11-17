@@ -1,0 +1,2781 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "fixture": "Real client components; in-memory mock responses; no Worker, D1 or production; writes simulated/rejected in memory only",
+  "functionalFilesUnchanged": true,
+  "entries": [
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/01-resumo-topo.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/01-resumo-meio.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "meio",
+      "note": "",
+      "scrollY": 383,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/01-resumo-final.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "final",
+      "note": "",
+      "scrollY": 765,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/02-mais-topo.png",
+      "title": "Menu Mais — perfil membro",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/03-periodo-topo.png",
+      "title": "Selecionar mês e ano",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/04-gastos-topo.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/04-gastos-meio.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 2057,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/04-gastos-final.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "final",
+      "note": "",
+      "scrollY": 4114,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/05-gastos-filtro-vazio-topo.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/05-gastos-filtro-vazio-meio.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "meio",
+      "note": "",
+      "scrollY": 84,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/05-gastos-filtro-vazio-final.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "final",
+      "note": "",
+      "scrollY": 167,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/06-editar-gasto-topo.png",
+      "title": "Editar gasto manual",
+      "position": "topo",
+      "note": "",
+      "scrollY": 596,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/07-editar-importado-topo.png",
+      "title": "Editar importado — detalhes opcionais e mês de destino",
+      "position": "topo",
+      "note": "",
+      "scrollY": 2302,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/07-editar-importado-final.png",
+      "title": "Editar importado — detalhes opcionais e mês de destino",
+      "position": "final",
+      "note": "",
+      "scrollY": 2302,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/08-excluir-parcelas-topo.png",
+      "title": "Confirmação de exclusão de compra parcelada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1270,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/09-excluir-erro-topo.png",
+      "title": "Erro de exclusão — resposta simulada 409",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1270,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/10-novo-gasto-topo.png",
+      "title": "Novo gasto — formulário",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/10-novo-gasto-meio.png",
+      "title": "Novo gasto — formulário",
+      "position": "meio",
+      "note": "",
+      "scrollY": 145,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/10-novo-gasto-final.png",
+      "title": "Novo gasto — formulário",
+      "position": "final",
+      "note": "",
+      "scrollY": 289,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/11-novo-gasto-parcelas-topo.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/11-novo-gasto-parcelas-meio.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "meio",
+      "note": "",
+      "scrollY": 209,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/11-novo-gasto-parcelas-final.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "final",
+      "note": "",
+      "scrollY": 418,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/12-categoria-inline.png",
+      "title": "Criar categoria sem sair do gasto",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/13-pagamento-inline.png",
+      "title": "Criar forma de pagamento no formulário",
+      "position": "atual",
+      "note": "",
+      "scrollY": 115,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/14-validacao-gasto.png",
+      "title": "Validação local — valor zero não permitido",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/20-categorias-topo.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/20-categorias-meio.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "meio",
+      "note": "",
+      "scrollY": 139,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/20-categorias-final.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "final",
+      "note": "",
+      "scrollY": 278,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/21-editar-categoria.png",
+      "title": "Edição inline de categoria",
+      "position": "atual",
+      "note": "",
+      "scrollY": 278,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/22-excluir-categoria-topo.png",
+      "title": "Confirmação de exclusão de categoria",
+      "position": "topo",
+      "note": "",
+      "scrollY": 278,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/23-relatorio-topo.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/23-relatorio-meio.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1592,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/23-relatorio-final.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "final",
+      "note": "",
+      "scrollY": 3183,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/24-mais-admin-topo.png",
+      "title": "Mais — administração e seleção de família",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/25-administracao-topo.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/25-administracao-meio.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "meio",
+      "note": "",
+      "scrollY": 483,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/25-administracao-final.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "final",
+      "note": "",
+      "scrollY": 966,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/26-familia-integrantes-iniciais.png",
+      "title": "Nova família — adicionar integrante inicial",
+      "position": "atual",
+      "note": "",
+      "scrollY": 149,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/27-editar-integrante-topo.png",
+      "title": "Editar integrante — nome, e-mail e efeito no acesso",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1191,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/28-familia-selecionada-topo.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/28-familia-selecionada-meio.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "meio",
+      "note": "",
+      "scrollY": 383,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "file": "somente-despesas/28-familia-selecionada-final.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "final",
+      "note": "",
+      "scrollY": 765,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/30-importacao-configuracao-topo.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/30-importacao-configuracao-meio.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "meio",
+      "note": "",
+      "scrollY": 586,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/30-importacao-configuracao-final.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "final",
+      "note": "",
+      "scrollY": 930,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/31-historico-lotes-topo.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1084,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/31-historico-lotes-meio.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1189,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/31-historico-lotes-final.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "final",
+      "note": "",
+      "scrollY": 1293,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/32-mapear-colunas-topo.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/32-mapear-colunas-meio.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "meio",
+      "note": "",
+      "scrollY": 481,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/32-mapear-colunas-final.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "final",
+      "note": "",
+      "scrollY": 719,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/33-importacao-previa-topo.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 342,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/33-importacao-previa-meio.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1775,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/33-importacao-previa-final.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "final",
+      "note": "",
+      "scrollY": 3208,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/34-importacao-editar-linha-topo.png",
+      "title": "Editar linha da prévia — não grava despesa",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1007,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/35-importacao-edicao-massa.png",
+      "title": "Edição em massa dos selecionados",
+      "position": "atual",
+      "note": "",
+      "scrollY": 709,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/36-importacao-confirmando.png",
+      "title": "Envio de importação — resposta controlada em memória",
+      "position": "atual",
+      "note": "",
+      "scrollY": 709,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/37-importacao-apos-resposta-topo.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/37-importacao-apos-resposta-meio.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "meio",
+      "note": "",
+      "scrollY": 705,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/37-importacao-apos-resposta-final.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "final",
+      "note": "",
+      "scrollY": 1168,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/38-importacao-minima-config-topo.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/38-importacao-minima-config-meio.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "meio",
+      "note": "",
+      "scrollY": 500,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/38-importacao-minima-config-final.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "final",
+      "note": "",
+      "scrollY": 758,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/39-importacao-minima-previa-topo.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "topo",
+      "note": "",
+      "scrollY": 342,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/39-importacao-minima-previa-meio.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "meio",
+      "note": "",
+      "scrollY": 971,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/39-importacao-minima-previa-final.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "final",
+      "note": "",
+      "scrollY": 1601,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/40-importacao-arquivo-invalido.png",
+      "title": "Erro ao escolher formato não suportado",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/41-resumo-vazio-topo.png",
+      "title": "Resumo sem lançamentos",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/41-resumo-vazio-meio.png",
+      "title": "Resumo sem lançamentos",
+      "position": "meio",
+      "note": "",
+      "scrollY": 221,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/41-resumo-vazio-final.png",
+      "title": "Resumo sem lançamentos",
+      "position": "final",
+      "note": "",
+      "scrollY": 441,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/42-gastos-vazio-topo.png",
+      "title": "Histórico de gastos vazio",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/42-gastos-vazio-meio.png",
+      "title": "Histórico de gastos vazio",
+      "position": "meio",
+      "note": "",
+      "scrollY": 84,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/42-gastos-vazio-final.png",
+      "title": "Histórico de gastos vazio",
+      "position": "final",
+      "note": "",
+      "scrollY": 167,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/44-carregando-topo.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/44-carregando-meio.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 331,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/44-carregando-final.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "final",
+      "note": "",
+      "scrollY": 661,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/45-erro-leitura-topo.png",
+      "title": "Erro de leitura — resposta 503 simulada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/46-login-necessario-topo.png",
+      "title": "401 — identidade fictícia ausente",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/47-acesso-negado-topo.png",
+      "title": "403 — perfil fictício sem vínculo",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/01-resumo-topo.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/01-resumo-meio.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "meio",
+      "note": "",
+      "scrollY": 459,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/01-resumo-final.png",
+      "title": "Resumo mensal — membro fictício",
+      "position": "final",
+      "note": "",
+      "scrollY": 917,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/02-mais-topo.png",
+      "title": "Menu Mais — perfil membro",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/03-periodo-topo.png",
+      "title": "Selecionar mês e ano",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/04-gastos-topo.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/04-gastos-meio.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 2057,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/04-gastos-final.png",
+      "title": "Histórico de gastos com registros manuais, parcela e importado",
+      "position": "final",
+      "note": "",
+      "scrollY": 4114,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/05-gastos-filtro-vazio-topo.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/05-gastos-filtro-vazio-meio.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "meio",
+      "note": "",
+      "scrollY": 84,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/05-gastos-filtro-vazio-final.png",
+      "title": "Gastos — filtro sem resultados",
+      "position": "final",
+      "note": "",
+      "scrollY": 167,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/06-editar-gasto-topo.png",
+      "title": "Editar gasto manual",
+      "position": "topo",
+      "note": "",
+      "scrollY": 596,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/07-editar-importado-topo.png",
+      "title": "Editar importado — detalhes opcionais e mês de destino",
+      "position": "topo",
+      "note": "",
+      "scrollY": 2302,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/07-editar-importado-final.png",
+      "title": "Editar importado — detalhes opcionais e mês de destino",
+      "position": "final",
+      "note": "",
+      "scrollY": 2302,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/08-excluir-parcelas-topo.png",
+      "title": "Confirmação de exclusão de compra parcelada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1270,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/09-excluir-erro-topo.png",
+      "title": "Erro de exclusão — resposta simulada 409",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1270,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/10-novo-gasto-topo.png",
+      "title": "Novo gasto — formulário",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/10-novo-gasto-meio.png",
+      "title": "Novo gasto — formulário",
+      "position": "meio",
+      "note": "",
+      "scrollY": 145,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/10-novo-gasto-final.png",
+      "title": "Novo gasto — formulário",
+      "position": "final",
+      "note": "",
+      "scrollY": 289,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/11-novo-gasto-parcelas-topo.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/11-novo-gasto-parcelas-meio.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "meio",
+      "note": "",
+      "scrollY": 209,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/11-novo-gasto-parcelas-final.png",
+      "title": "Novo gasto — pagamento com parcelamento",
+      "position": "final",
+      "note": "",
+      "scrollY": 418,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/12-categoria-inline.png",
+      "title": "Criar categoria sem sair do gasto",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/13-pagamento-inline.png",
+      "title": "Criar forma de pagamento no formulário",
+      "position": "atual",
+      "note": "",
+      "scrollY": 115,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/14-validacao-gasto.png",
+      "title": "Validação local — valor zero não permitido",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/15-lancar-topo.png",
+      "title": "Escolha entre saída e entrada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/16-entradas-topo.png",
+      "title": "Entradas — totais, categorias e lista",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/16-entradas-meio.png",
+      "title": "Entradas — totais, categorias e lista",
+      "position": "meio",
+      "note": "",
+      "scrollY": 308,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/16-entradas-final.png",
+      "title": "Entradas — totais, categorias e lista",
+      "position": "final",
+      "note": "",
+      "scrollY": 616,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/17-editar-entrada-topo.png",
+      "title": "Editar entrada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 616,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/18-nova-entrada-topo.png",
+      "title": "Nova entrada — formulário",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/18-nova-entrada-meio.png",
+      "title": "Nova entrada — formulário",
+      "position": "meio",
+      "note": "",
+      "scrollY": 82,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/18-nova-entrada-final.png",
+      "title": "Nova entrada — formulário",
+      "position": "final",
+      "note": "",
+      "scrollY": 163,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/19-entrada-categoria-inline.png",
+      "title": "Nova categoria de entrada inline",
+      "position": "atual",
+      "note": "",
+      "scrollY": 163,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/20-categorias-topo.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/20-categorias-meio.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "meio",
+      "note": "",
+      "scrollY": 390,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/20-categorias-final.png",
+      "title": "Categorias — lista, cadastro e filtros condicionais",
+      "position": "final",
+      "note": "",
+      "scrollY": 779,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/21-editar-categoria.png",
+      "title": "Edição inline de categoria",
+      "position": "atual",
+      "note": "",
+      "scrollY": 319,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/22-excluir-categoria-topo.png",
+      "title": "Confirmação de exclusão de categoria",
+      "position": "topo",
+      "note": "",
+      "scrollY": 319,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/23-relatorio-topo.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/23-relatorio-meio.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1904,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/23-relatorio-final.png",
+      "title": "Relatório mensal em tela — sem abrir impressão",
+      "position": "final",
+      "note": "",
+      "scrollY": 3807,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/24-mais-admin-topo.png",
+      "title": "Mais — administração e seleção de família",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/25-administracao-topo.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/25-administracao-meio.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "meio",
+      "note": "",
+      "scrollY": 483,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/25-administracao-final.png",
+      "title": "Administração — família, permissões e integrantes",
+      "position": "final",
+      "note": "",
+      "scrollY": 966,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/26-familia-integrantes-iniciais.png",
+      "title": "Nova família — adicionar integrante inicial",
+      "position": "atual",
+      "note": "",
+      "scrollY": 149,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/27-editar-integrante-topo.png",
+      "title": "Editar integrante — nome, e-mail e efeito no acesso",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1191,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/28-familia-selecionada-topo.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/28-familia-selecionada-meio.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "meio",
+      "note": "",
+      "scrollY": 383,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "file": "receitas-e-despesas/28-familia-selecionada-final.png",
+      "title": "Segunda carteira sintética selecionada, sem receitas",
+      "position": "final",
+      "note": "",
+      "scrollY": 765,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/30-importacao-configuracao-topo.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/30-importacao-configuracao-meio.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "meio",
+      "note": "",
+      "scrollY": 586,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/30-importacao-configuracao-final.png",
+      "title": "Importação completa — destino, padrões e arquivo",
+      "position": "final",
+      "note": "",
+      "scrollY": 930,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/31-historico-lotes-topo.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1084,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/31-historico-lotes-meio.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1189,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/31-historico-lotes-final.png",
+      "title": "Histórico de lotes e itens expandidos",
+      "position": "final",
+      "note": "",
+      "scrollY": 1293,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/32-mapear-colunas-topo.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/32-mapear-colunas-meio.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "meio",
+      "note": "",
+      "scrollY": 481,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/32-mapear-colunas-final.png",
+      "title": "Relacionar colunas de CSV fictício",
+      "position": "final",
+      "note": "",
+      "scrollY": 719,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/33-importacao-previa-topo.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 342,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/33-importacao-previa-meio.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 1775,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/33-importacao-previa-final.png",
+      "title": "Prévia — seleção, avisos e totais; servidor simulado",
+      "position": "final",
+      "note": "",
+      "scrollY": 3208,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/34-importacao-editar-linha-topo.png",
+      "title": "Editar linha da prévia — não grava despesa",
+      "position": "topo",
+      "note": "",
+      "scrollY": 1007,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/35-importacao-edicao-massa.png",
+      "title": "Edição em massa dos selecionados",
+      "position": "atual",
+      "note": "",
+      "scrollY": 709,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/36-importacao-confirmando.png",
+      "title": "Envio de importação — resposta controlada em memória",
+      "position": "atual",
+      "note": "",
+      "scrollY": 709,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/37-importacao-apos-resposta-topo.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/37-importacao-apos-resposta-meio.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "meio",
+      "note": "",
+      "scrollY": 705,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/37-importacao-apos-resposta-final.png",
+      "title": "Estado realmente exibido após resposta 201 simulada e recarregamento",
+      "position": "final",
+      "note": "",
+      "scrollY": 1168,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/38-importacao-minima-config-topo.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "topo",
+      "note": "",
+      "scrollY": 243,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/38-importacao-minima-config-meio.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "meio",
+      "note": "",
+      "scrollY": 500,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/38-importacao-minima-config-final.png",
+      "title": "Importação sem detalhes — configuração",
+      "position": "final",
+      "note": "",
+      "scrollY": 758,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "INPUT",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/39-importacao-minima-previa-topo.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "topo",
+      "note": "",
+      "scrollY": 342,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/39-importacao-minima-previa-meio.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "meio",
+      "note": "",
+      "scrollY": 971,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/39-importacao-minima-previa-final.png",
+      "title": "Importação mínima — apenas local/valor e destino",
+      "position": "final",
+      "note": "",
+      "scrollY": 1601,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/40-importacao-arquivo-invalido.png",
+      "title": "Erro ao escolher formato não suportado",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/41-resumo-vazio-topo.png",
+      "title": "Resumo sem lançamentos",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/41-resumo-vazio-meio.png",
+      "title": "Resumo sem lançamentos",
+      "position": "meio",
+      "note": "",
+      "scrollY": 297,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/41-resumo-vazio-final.png",
+      "title": "Resumo sem lançamentos",
+      "position": "final",
+      "note": "",
+      "scrollY": 593,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/42-gastos-vazio-topo.png",
+      "title": "Histórico de gastos vazio",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/42-gastos-vazio-meio.png",
+      "title": "Histórico de gastos vazio",
+      "position": "meio",
+      "note": "",
+      "scrollY": 84,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/42-gastos-vazio-final.png",
+      "title": "Histórico de gastos vazio",
+      "position": "final",
+      "note": "",
+      "scrollY": 167,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/43-entradas-vazio-topo.png",
+      "title": "Entradas sem lançamentos",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/43-entradas-vazio-meio.png",
+      "title": "Entradas sem lançamentos",
+      "position": "meio",
+      "note": "",
+      "scrollY": 203,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/43-entradas-vazio-final.png",
+      "title": "Entradas sem lançamentos",
+      "position": "final",
+      "note": "",
+      "scrollY": 406,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/44-carregando-topo.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/44-carregando-meio.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "meio",
+      "note": "",
+      "scrollY": 331,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/44-carregando-final.png",
+      "title": "Carregamento de dados — fetch pendente controlado",
+      "position": "final",
+      "note": "",
+      "scrollY": 661,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/45-erro-leitura-topo.png",
+      "title": "Erro de leitura — resposta 503 simulada",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/46-login-necessario-topo.png",
+      "title": "401 — identidade fictícia ausente",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/47-acesso-negado-topo.png",
+      "title": "403 — perfil fictício sem vínculo",
+      "position": "topo",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    }
+  ],
+  "limitations": [
+    {
+      "mode": "somente-despesas",
+      "state": "Entradas / Nova entrada",
+      "reason": "Não aplicável: funcionalidade não habilitada. Nenhuma tela foi forçada."
+    },
+    {
+      "mode": "somente-despesas",
+      "state": "Conclusão de importação",
+      "reason": "Mensagem não permaneceu montada após refresh do dashboard; não foi fabricada uma captura desse estado."
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "state": "Conclusão de importação",
+      "reason": "Mensagem não permaneceu montada após refresh do dashboard; não foi fabricada uma captura desse estado."
+    }
+  ],
+  "nativeDialogs": [
+    {
+      "mode": "somente-despesas",
+      "profile": "admin",
+      "type": "confirm",
+      "message": "Remover Bia Exemplo desta carteira? O histórico de lançamentos será mantido."
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "type": "confirm",
+      "message": "Excluir a importação “extrato-ficticio-novembro.csv” com 3 item(ns)?"
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "type": "confirm",
+      "message": "Deseja realmente apagar esta entrada?"
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "admin",
+      "type": "confirm",
+      "message": "Remover Bia Exemplo desta carteira? O histórico de lançamentos será mantido."
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "type": "confirm",
+      "message": "Excluir a importação “extrato-ficticio-novembro.csv” com 3 item(ns)?"
+    }
+  ],
+  "failures": [],
+  "consoleErrors": []
+}
