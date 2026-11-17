@@ -1,4 +1,5 @@
 import "server-only";
+import { recentTransactionQueries } from "./recent-transactions";
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { requireHousehold } from "../../../db/tenancy";
@@ -61,4 +62,12 @@ export async function loadFinanceData(request: Request, month: string, months: s
 function nextMonth(month: string) {
   const [year, number] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+}
+
+export async function loadRecentTransactions(request: Request, through: string) {
+  const context = await requireHousehold(request), db = getDb();
+  const [household] = await db.select({allowIncome:households.allowIncome}).from(households).where(eq(households.id,context.householdId)).limit(1);
+  const allowIncome = household?.allowIncome === true;
+  const [expenseRows,incomeRows] = await db.batch(recentTransactionQueries(db,context.householdId,through,allowIncome));
+  return {householdId:context.householdId,allowIncome,expenses:expenseRows,incomes:allowIncome?incomeRows:[]};
 }

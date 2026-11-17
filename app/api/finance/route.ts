@@ -9,7 +9,7 @@ import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
 import { expenseDeletionFilter } from "../../lib/server/expense-deletion.ts";
 import { importBatchTotalsValues } from "../../lib/server/import-batch-totals.ts";
 import { chunkD1InsertValues } from "../../lib/server/d1-insert-batching.ts";
-import { InvalidFinanceMonthsError, loadFinanceData } from "../../lib/server/finance-data.ts";
+import { InvalidFinanceMonthsError, loadFinanceData, loadRecentTransactions } from "../../lib/server/finance-data.ts";
 import { measureOperation, markErrorObserved } from "../../lib/server/observability/measure.ts";
 import { observabilityForRequest } from "../../lib/server/observability/runtime.ts";
 
@@ -18,6 +18,11 @@ export async function GET(request: Request) {
   try {
     const started = performance.now();
     const url = new URL(request.url);
+    const recentThrough = url.searchParams.get("recentThrough");
+    if (recentThrough !== null) {
+      if (!isValidDateInput(recentThrough)) return invalid("Selecione uma data válida.");
+      return Response.json(await loadRecentTransactions(request,recentThrough), {headers:{"Cache-Control":"private, no-store"}});
+    }
     const month = url.searchParams.get("month") ?? new Date().toISOString().slice(0, 7);
     const payload = await measureOperation(logger, { operation: "finance.fetch", kind: "application", completedEvent: "finance_fetch_completed" }, () => loadFinanceData(request, month, url.searchParams.get("months")));
     return Response.json(payload, { headers: { "Cache-Control": "private, no-store", "Server-Timing": `total;dur=${(performance.now() - started).toFixed(1)}` } });
