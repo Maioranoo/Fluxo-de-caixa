@@ -12,7 +12,7 @@ import { CategoryIdentity } from "./category-identity";
 import { AdminBackup } from "./admin-backup";
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppSidebar, MobileNavigation, MobileWalletContext, PageHeader, type NavigationItem } from "./app-shell";
+import { AppSidebar, MobileMoreOptions, MobileNavigation, MobileWalletContext, PageHeader, type NavigationItem } from "./app-shell";
 import { Bars, FinancialSummary, Metric } from "./finance-summary";
 import { Icon } from "./icons";
 import { BrandMark } from "./brand-mark";
@@ -96,7 +96,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const [showImport, setShowImport] = useState(false);
   const [importDraft, setImportDraft] = useState({ dirty: false, busy: false });
   const [confirmedImport, setConfirmedImport] = useState<{ householdId: string; month: string } | null>(null);
-  const [mobileMenu, setMobileMenu] = useState<"launch" | null>(null);
+  const [mobileMenu, setMobileMenu] = useState<"launch" | "more" | null>(null);
   useEffect(() => {
     const back = (event: PopStateEvent) => {
       const navigation = reportNavigation.current;
@@ -673,6 +673,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const mobilePrimaryItems = mobileNavigationItems;
   const openTab = (id:string) => { if ((id === "entradas" || id === "nova-entrada") && !incomeAvailable) return; setMobileMenu(null); setTab(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const openMobileTab = (id:string) => {
+    if (id === "mais") return setMobileMenu("more");
     if (id === "lancar") {
       if (mobileLaunchTarget(incomeAvailable) === "novo") return openTab("novo");
       return setMobileMenu("launch");
@@ -719,7 +720,8 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
         {tab === "relatorio" && <FinanceReports client={financeClient} data={data} household={selectedHousehold} month={month} range={reportRange} onRange={setReportRange} paymentName={paymentName} onCategory={(id,months,label)=>{setExpenseCategory(id===null?"uncategorized":String(id));setExpensePayment("all");setExpensePage(1);setExpenseReportPeriod({months,label});const token=crypto.randomUUID();reportNavigation.current={token,active:true};window.history.pushState({...window.history.state,financeReportToken:token},"");openTab("gastos")}}/>}
       </>}
     </main>
-    <MobileNavigation items={mobilePrimaryItems} tab={mobileActiveTab} onNavigate={openMobileTab}/>
+    <MobileNavigation items={mobilePrimaryItems} tab={mobileMenu === "more" ? "mais" : mobileActiveTab} onNavigate={openMobileTab}/>
+    {mobileMenu === "more"&&<DialogFrame titleId="mobile-more-title" title="Mais opções" description="Acesse as outras áreas da sua carteira." onClose={()=>setMobileMenu(null)} className="mobile-action-sheet"><MobileMoreOptions isAdmin={data.isAdmin} households={data.households} selectedHousehold={selectedHousehold} onNavigate={openTab} onHouseholdChange={selectHousehold}/></DialogFrame>}
     {mobileMenu === "launch"&&<DialogFrame titleId="mobile-launch-title" title="O que deseja lançar?" description="Escolha o tipo de movimentação." onClose={()=>setMobileMenu(null)} className="mobile-action-sheet"><div className="mobile-action-grid"><button type="button" className="mobile-expense-action" onClick={()=>openTab("novo")}>Nova saída</button><button type="button" className="mobile-income-action" onClick={()=>openTab("nova-entrada")}>Nova entrada</button></div><div className="mobile-only"><button type="button" className="secondary mobile-income-history" onClick={()=>openTab("entradas")}><Icon name="income"/>Ver entradas</button></div></DialogFrame>}
     {showMonthPicker&&<DialogFrame titleId="month-modal-title" title="Selecionar mês" description="Escolha o período que deseja consultar." onClose={closeMonthPicker} className="month-modal"><div className="month-modal-fields"><label>Mês<select value={monthDraft.split("-")[1]} onChange={event=>setMonthDraft(`${monthDraft.split("-")[0]}-${event.target.value}`)}>{monthNames.map((name,index)=><option key={name} value={String(index+1).padStart(2,"0")}>{name}</option>)}</select></label><label>Ano<select value={monthDraft.split("-")[0]} onChange={event=>setMonthDraft(`${event.target.value}-${monthDraft.split("-")[1]}`)}>{Array.from({length:201},(_,index)=>2200-index).map(year=><option key={year} value={year}>{year}</option>)}</select></label></div><div className="month-modal-actions"><button type="button" className="month-reset" onClick={()=>setMonthDraft(monthKey())}>Hoje</button><button type="button" className="month-confirm" aria-label="Confirmar mês selecionado" onClick={applyMonth}><span className="desktop-only"><Icon name="check"/></span><span className="mobile-only">Aplicar</span></button></div></DialogFrame>}
     {expenseToDelete&&<DialogFrame titleId="expense-delete-title" title="Excluir gasto?" description={expenseToDelete.installmentGroupId ? "Todas as parcelas desta compra também serão excluídas, inclusive as de outros meses." : "Esta ação não pode ser desfeita."} onClose={closeExpenseDelete} className="delete-confirm-modal" footer={<><button className="secondary" type="button" disabled={deletingExpense} onClick={closeExpenseDelete}>Cancelar</button><button className="danger-button" type="button" disabled={deletingExpense} onClick={()=>void confirmExpenseDeletion()}>{deletingExpense ? "Excluindo…" : "Excluir gasto"}</button></>}><div className="delete-confirm-copy"><span aria-hidden="true"><Icon name="trash"/></span><div><b>{expenseToDelete.description ?? "Gasto sem descrição"}</b><small>{formatMoney(expenseToDelete.amountCents)}</small></div></div>{expenseDeleteError&&<p className="delete-confirm-error" role="alert">{expenseDeleteError}</p>}</DialogFrame>}

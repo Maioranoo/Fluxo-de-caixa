@@ -24,6 +24,21 @@ test("ordinary member receives neither mobile nor desktop administration action"
   assert.doesNotMatch(html, /mobile-admin-link|Painel administrativo|Administração/);
 });
 
+test("More menu exposes categories to everyone and administration only to the administrator", () => {
+  for (const isAdmin of [false, true]) {
+    const visits = [];
+    const props = { isAdmin, households: [{ id: 1, name: "Família principal" }], selectedHousehold: "1", onNavigate: id => visits.push(id), onHouseholdChange() {} };
+    const tree = fixture.exports.MobileMoreOptions(props);
+    const html = renderToStaticMarkup(tree);
+    assert.match(html, /Categorias/);
+    assert.equal(html.includes("Painel administrativo"), isAdmin);
+    assert.equal(html.includes("Selecionar carteira"), isAdmin);
+    tree.props.children[0].props.onClick();
+    if (isAdmin) tree.props.children[1].props.children[0].props.onClick();
+    assert.deepEqual(visits, isAdmin ? ["categorias", "admin"] : ["categorias"]);
+  }
+});
+
 test("direct backup call by a non-admin is denied before opening the export database", async () => {
   let opened = false;
   const response = await backupResponse(new Request("https://app.example/api/admin/backup", { method: "POST" }), async () => ({ isAdmin: false }), () => { opened = true; throw new Error("Must not open database"); });

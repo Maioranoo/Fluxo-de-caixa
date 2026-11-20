@@ -16,14 +16,14 @@ new Function("require", "module", "exports", compiled.outputFiles[0].text)(requi
 const { FinancialSummary, MobileNavigation, StatusNotice, latestTransactions } = compiledModule.exports;
 
 test("mobile keeps five destinations and launches expenses directly without income", () => {
-  assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "relatorio", "categorias"]);
+  assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "relatorio", "mais"]);
   assert.equal(mobileActiveDestination("relatorio"), "relatorio");
   assert.equal(mobileNavigationItems[3].label, "Relatórios");
   assert.equal(mobileLaunchTarget(false), "novo");
   assert.equal(mobileLaunchTarget(true), "launch");
-  assert.equal(mobileActiveDestination("categorias"), "categorias");
+  assert.equal(mobileActiveDestination("categorias"), "mais");
   assert.equal(mobileActiveDestination("entradas"), "lancar");
-  assert.equal(mobileActiveDestination("admin"), "admin");
+  assert.equal(mobileActiveDestination("admin"), "mais");
   assert.equal(mobileActiveDestination("novo"), "lancar");
 });
 
@@ -44,10 +44,10 @@ test("income-enabled summary preserves income, expense and monthly balance", () 
 
 test("mobile footer is identical for administrators and members in both family modes", () => {
   for (const allowIncome of [false, true]) for (const isAdmin of [false, true]) {
-    const html = renderToStaticMarkup(createElement(MobileNavigation, { items: mobileNavigationItems, tab: "categorias", onNavigate() {}, allowIncome, isAdmin }));
+    const html = renderToStaticMarkup(createElement(MobileNavigation, { items: mobileNavigationItems, tab: "mais", onNavigate() {}, allowIncome, isAdmin }));
     assert.equal((html.match(/<button/g) ?? []).length, 5);
-    assert.match(html, /aria-current="page"[^>]*>[\s\S]*?Categorias/);
-    assert.doesNotMatch(html, />Mais<|administrativo|Selecionar carteira/);
+    assert.match(html, /aria-current="page"[^>]*>[\s\S]*?Mais/);
+    assert.doesNotMatch(html, /administrativo|Selecionar carteira/);
     assert.equal(mobileNavigationItems[2].id, "lancar");
   }
 });

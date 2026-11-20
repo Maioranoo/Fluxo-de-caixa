@@ -280,8 +280,9 @@ test("rodapé mobile usa navegação compartilhada e mantém acesso às ações 
   assert.match(page, /title="O que deseja lançar\?"/);
   assert.match(page, />Nova saída<\/button>/);
   assert.match(page, />Nova entrada<\/button>/);
-  assert.doesNotMatch(page, /title="Mais opções"/);
-  assert.doesNotMatch(page, /MobileMoreOptions|setMobileMenu\("more"\)/);
+  assert.match(page, /title="Mais opções"/);
+  assert.match(page, /MobileMoreOptions/);
+  assert.match(page, /setMobileMenu\("more"\)/);
   assert.match(page, /className="mobile-only"[\s\S]*?openTab\("entradas"\)/);
   assert.match(css, /\.mobile-bottom-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*(?:minmax\(0,\s*1fr\)|1fr)\)/);
 });
