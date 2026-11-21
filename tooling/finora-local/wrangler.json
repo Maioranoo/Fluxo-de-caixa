@@ -1,0 +1,19 @@
+{
+  "name": "finora-mobile-ui-local-only",
+  "main": "../../worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "finora-mobile-ui-synthetic-only",
+    "database_id": "cf684210-5b7a-49d1-a8f4-3eb2124f7601",
+    "remote": false
+  }],
+  "vars": {
+    "LOCAL_ADMIN_ENABLED": "true",
+    "NODE_ENV": "development",
+    "ADMIN_EMAIL": "admin-local@localhost",
+    "LOG_LEVEL": "warn"
+  }
+}

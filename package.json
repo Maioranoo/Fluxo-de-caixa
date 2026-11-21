@@ -6,6 +6,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "finora:prepare": "node tooling/finora-local/run.mjs prepare",
+    "finora:verify": "node tooling/finora-local/run.mjs verify",
+    "finora:dev": "node tooling/finora-local/run.mjs dev",
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
