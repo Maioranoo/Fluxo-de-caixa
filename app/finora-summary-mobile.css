@@ -1,0 +1,135 @@
+/* Only this alias uses the bundled font: desktop and other mobile pages keep their font. */
+@font-face {
+  font-family: "Family Summary Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Family Summary Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+}
+
+.finora-mobile-summary,
+.finora-summary-header,
+.finora-summary-loading { display: none; }
+
+@media screen and (max-width: 800px) {
+  .app-shell[data-summary-view] main {
+    padding: 16px 24px calc(112px + env(safe-area-inset-bottom));
+    font-family: "Family Summary Inter", Inter, sans-serif;
+  }
+  .app-shell[data-summary-view] .app-sidebar { padding: 20px 24px 0; }
+  .app-shell[data-summary-view] .brand { min-height: 28px; gap: 8px; }
+  .app-shell[data-summary-view] .brand > span { width: 28px; height: 28px; border-radius: 8px; }
+  .app-shell[data-summary-view] .brand > span svg { width: 28px; height: 28px; }
+  .app-shell[data-summary-view] .brand strong { font-size: 13px; }
+  .app-shell[data-summary-view] .brand small { font-size: 10px; margin-top: 2px; }
+  .app-shell[data-summary-view] .mobile-wallet-context { gap: 4px 12px; margin-bottom: 16px; font-size: 12px; line-height: 18px; }
+  .app-shell[data-summary-view] .mobile-wallet-context span { color: var(--muted); font-size: 11px; }
+  .app-shell[data-summary-view] .app-header,
+  .app-shell[data-summary-view] .summary-desktop { display: none; }
+
+  .app-shell .finora-summary-header { display: block; margin-bottom: 24px; }
+  .app-shell .finora-summary-header h1 { max-width: 370px; font-size: 27px; line-height: 33px; font-weight: 700; letter-spacing: -.025em; text-wrap: balance; }
+  .app-shell .finora-summary-header h1 > span { display: block; }
+  .finora-summary-header > button { display: flex; align-items: center; gap: 5px; min-height: 44px; max-width: 100%; margin: 0 0 -10px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; text-align: left; font-size: 13px; line-height: 18px; }
+  .finora-summary-header > button span { min-width: 0; }
+  .finora-chevron { flex: 0 0 auto; }
+  .finora-chevron.down { transform: rotate(90deg); }
+  .finora-chevron.up { transform: rotate(-90deg); }
+
+  .finora-mobile-summary { display: grid; gap: 16px; min-width: 0; container-type: inline-size; }
+  .finora-mobile-summary h2,
+  .finora-mobile-summary p,
+  .finora-mobile-summary ul,
+  .finora-mobile-summary dl,
+  .finora-mobile-summary dd { margin: 0; }
+  .finora-mobile-summary ul { padding: 0; list-style: none; }
+  .finora-mobile-summary button { font-family: inherit; -webkit-tap-highlight-color: transparent; transition: opacity 160ms; }
+  .finora-mobile-summary button:active { opacity: .8; }
+  .finora-mobile-summary strong,
+  .finora-mobile-summary b { font-weight: 700; }
+  .finora-balance-card { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; min-height: 164px; padding: 21px; border-radius: 22px; color: var(--paper); background: #112c25; }
+  .finora-balance-card h2 { color: #c9dbd1; font-size: 12px; line-height: 18px; letter-spacing: .4px; font-weight: 700; }
+  .finora-balance-card > strong { font-size: clamp(28px, 9.7cqi, 34px); line-height: 1.2; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .finora-balance-card > strong.compact { font-size: clamp(22px, 7cqi, 28px); }
+  .finora-balance-card p { color: #c9dbd1; font-size: 12px; line-height: 18px; }
+  .finora-summary-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .finora-summary-pair[data-stacked] { grid-template-columns: minmax(0, 1fr); }
+  .finora-indicator { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; min-height: 128px; padding: 16px; border-radius: 18px; background: var(--paper); }
+  .finora-indicator h2 { color: var(--muted); font-size: 12px; line-height: 18px; letter-spacing: .4px; font-weight: 400; }
+  .finora-indicator > strong { font-size: clamp(18px, 6.1cqi, 21px); line-height: 1.3; letter-spacing: -.025em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .finora-indicator.income > strong { color: var(--green); }
+  .finora-indicator.expense > strong { color: var(--red); }
+  .finora-expand { display: flex; align-items: center; align-self: flex-start; gap: 3px; min-height: 44px; margin: -7px 0 -10px; padding: 0; border: 0; color: var(--green); background: transparent; font-size: 11px; font-weight: 700; text-align: left; }
+  .finora-expand .finora-chevron { width: 12px; height: 12px; }
+  .finora-balance-card .finora-expand { margin-top: 0; color: #c9dbd1; }
+
+  .finora-recents { display: grid; gap: 8px; }
+  .finora-recents > h2 { display: flex; align-items: center; min-height: 41px; padding: 10px 18px; border-radius: 12px; color: var(--ink); background: var(--paper); font-size: 15px; line-height: 21px; }
+  .finora-recents ul { display: grid; gap: 8px; }
+  .finora-movement { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 82px; padding: 12px 13px; border: 0; border-radius: 18px; color: var(--ink); background: var(--paper); text-align: left; }
+  .finora-movement-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 12px; color: var(--red); background: var(--red-soft); }
+  .finora-movement-icon svg { transform: rotate(45deg); }
+  .finora-recents.income .finora-movement-icon { color: var(--green); background: var(--green-soft); }
+  .finora-movement-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .finora-movement-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+  .finora-movement-copy > span { color: var(--muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+  .finora-movement-copy small { color: var(--muted); font-size: 11px; line-height: 15px; overflow-wrap: anywhere; }
+  .finora-movement-value { flex: 0 0 auto; max-width: 45%; color: var(--red); text-align: right; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .finora-recents.income .finora-movement-value { color: var(--green); }
+  .finora-text-action { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; min-height: 44px; padding: 0; border: 0; color: var(--green); background: transparent; font-size: 12px; line-height: 18px; font-weight: 700; text-align: left; }
+  .finora-recents > .finora-text-action { justify-self: end; }
+  .finora-summary-shortcut { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; padding: 12px 16px; border: 0; border-radius: 18px; color: var(--ink); background: var(--paper); text-align: left; }
+  .finora-shortcut-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 12px; color: var(--green); background: var(--green-soft); }
+  .finora-summary-shortcut > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+  .finora-summary-shortcut strong { font-size: 14px; line-height: 18px; }
+  .finora-summary-shortcut small { color: var(--muted); font-size: 12px; line-height: 17px; }
+  .finora-summary-shortcut > .finora-chevron { color: var(--muted); }
+  .finora-category-section,
+  .finora-secondary-section { min-width: 0; }
+  .finora-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin: 8px 0 16px; }
+  .finora-section-heading h2,
+  .finora-secondary-section > h2 { color: var(--ink); font-size: 18px; line-height: 24px; letter-spacing: -.02em; }
+  .finora-summary-bars { display: grid; gap: 16px; }
+  .finora-summary-bars li { display: grid; gap: 8px; min-width: 0; }
+  .finora-summary-bars li > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12px; line-height: 18px; }
+  .finora-summary-bars li > div:first-child > span { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+  .finora-summary-bars li b { flex-shrink: 0; color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .finora-summary-track { height: 10px; overflow: hidden; border-radius: 5px; background: var(--line); }
+  .finora-summary-track i { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+  .finora-summary-track i.secondary { background: var(--green); opacity: .55; }
+  .finora-all-categories { margin-top: 8px; }
+  .finora-secondary-section { margin-top: 8px; }
+  .finora-secondary-section > h2 { margin-bottom: 16px; }
+  .finora-card-totals { display: grid; padding: 4px 16px; border-radius: 18px; background: var(--paper); }
+  .finora-card-totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; }
+  .finora-card-totals dt { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .finora-card-totals dd { color: var(--ink); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .finora-card-totals .combined { border-top: 1px solid var(--line); }
+  .finora-payment-bars { padding: 18px 16px; border-radius: 18px; background: var(--paper); }
+  .finora-summary-empty { display: grid; justify-items: center; gap: 8px; padding: 24px 12px; text-align: center; }
+  .finora-empty-symbol { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 22px; color: var(--green); background: var(--green-soft); }
+  .finora-summary-empty > strong { color: var(--ink); font-size: 16px; line-height: 22px; }
+  .finora-summary-empty p { max-width: 280px; color: var(--muted); font-size: 13px; line-height: 19px; }
+  .finora-summary-loading { display: grid; gap: 16px; }
+  .finora-loading-balance { display: grid; align-content: center; gap: 12px; min-height: 164px; padding: 21px; border-radius: 22px; background: #112c25; }
+  .finora-loading-balance span { width: 45%; height: 12px; border-radius: 6px; background: #c9dbd1; opacity: .35; }
+  .finora-loading-balance span:nth-child(2) { width: 75%; height: 34px; }
+  .finora-loading-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .finora-loading-pair > div { min-height: 128px; border-radius: 18px; background: var(--paper); }
+  .finora-summary-loading > p { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; color: var(--muted); font-size: 13px; }
+
+  @container (max-width: 290px) {
+    .finora-summary-pair { grid-template-columns: minmax(0, 1fr); }
+    .finora-indicator > strong { font-size: 21px; }
+    .finora-movement { gap: 8px; padding: 12px 10px; }
+    .finora-movement-icon { flex-basis: 34px; width: 34px; height: 38px; }
+    .finora-movement-value { max-width: 42%; font-size: 12px; }
+  }
+}

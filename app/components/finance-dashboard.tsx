@@ -3,6 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppSidebar, MobileMoreOptions, MobileNavigation, MobileWalletContext, PageHeader, type NavigationItem } from "./app-shell";
 import { Bars, FinancialSummary, Metric } from "./finance-summary";
+import { MobileFinanceSummary, MobileSummaryHeader, MobileSummaryLoading } from "./mobile-finance-summary";
 import { Icon } from "./icons";
 import { BrandMark } from "./brand-mark";
 import { AdminBackup } from "./admin-backup";
@@ -586,22 +587,23 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
   const sidebarActiveTab = incomeAvailable ? tab === "novo" || tab === "nova-entrada" ? "lancar" : tab === "categorias" || tab === "relatorio" ? "mais" : tab : tab;
   const mobileActiveTab = mobileActiveDestination(tab);
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-summary-view={tab === "resumo" ? "true" : undefined}>
     <a className="skip-link" href="#main-content">Ir para o conteúdo principal</a>
     <AppSidebar items={navigationItems} tab={sidebarActiveTab} onNavigate={openMobileTab} isAdmin={data.isAdmin} households={data.households} selectedHousehold={selectedHousehold} householdName={data.household?.name ?? "Sua família"} onHouseholdChange={selectHousehold}/>
     <main id="main-content">
       <MobileWalletContext householdName={data.household?.name ?? "Sua família"} isAdmin={data.isAdmin}/>
       <PageHeader eyebrow="Controle familiar" title={tabTitle(tab)} monthLabel={monthLabel} onOpenMonth={()=>{setMonthDraft(month);setShowMonthPicker(true)}}/>
+      {tab === "resumo" && <MobileSummaryHeader monthLabel={monthLabel} onOpenMonth={()=>{setMonthDraft(month);setShowMonthPicker(true)}}/>}
       {confirmation}
       {confirmedImport?.householdId === selectedHousehold && confirmedImport.month === month && <StatusNotice tone="success" message="Importação concluída. Os gastos foram confirmados pelo servidor." onClose={() => setConfirmedImport(null)}/>}
       {notice && <StatusNotice message={notice.message} tone={notice.tone} onClose={() => setNoticeState(null)}/>}
-      {isPending("setHouseholdIncome") || loadedQuery !== queryKey ? <LoadingSkeleton/> : queryError ? <div role="alert"><p>{queryError}</p><button className="primary" onClick={()=>{financeClient.invalidate();setRefreshKey(value=>value+1);}}>Tentar novamente</button></div> : <>
-        {tab === "resumo" && <section>
+      {isPending("setHouseholdIncome") || loadedQuery !== queryKey ? tab === "resumo" ? <><div className="summary-desktop"><LoadingSkeleton/></div><MobileSummaryLoading allowIncome={Boolean(data.household?.allowIncome)}/></> : <LoadingSkeleton/> : queryError ? <div role="alert"><p>{queryError}</p><button className="primary" onClick={()=>{financeClient.invalidate();setRefreshKey(value=>value+1);}}>Tentar novamente</button></div> : <>
+        {tab === "resumo" && <><section className="summary-desktop">
           <FinancialSummary allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expensesTotal={total} incomeTotal={incomeTotal} balance={balance} expenseCount={data.expenses.length} incomeCount={data.incomes.length}/>
           <div className="mobile-summary-actions mobile-only"><button type="button" className="primary" onClick={()=>openTab("novo")}><Icon name="plus"/>Novo gasto</button></div>
           <div className="mini-grid">{cardTotals.map(item => <Metric key={item.name} label={item.name} value={item.total}/>)}{cardTotals.length > 1 && <Metric label="Cartões somados" value={cardsTotal}/>}</div>
           <div className="content-grid"><Panel title="Por categoria"><Bars rows={byCategory}/></Panel><Panel title="Por pagamento"><Bars rows={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))}/></Panel></div>
-        </section>}
+        </section><MobileFinanceSummary key={`${selectedHousehold}:${month}`} allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expenses={data.expenses} incomes={data.incomes} expensesTotal={total} incomeTotal={incomeTotal} categories={byCategory} paymentTotals={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))} cardTotals={cardTotals} cardsTotal={cardsTotal} paymentName={paymentName} onNavigate={openTab} onEditExpense={startExpenseEdit} onEditIncome={startIncomeEdit}/></>}
         {tab === "novo" && <section className="narrow"><Panel className="mobile-form-panel" title="Registrar novo gasto" eyebrow="Novo lançamento"><form className="form" onSubmit={addExpense} aria-busy={savingExpense}>
           <label>Valor (R$)<input disabled={isPending("addExpense")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={form.amount} onChange={e => setForm({...form, amount:e.target.value})} required /></label>
           <label className="wide">Onde foi gasto?<input disabled={isPending("addExpense")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Mercado Central" value={form.description} onChange={e => setForm({...form, description:e.target.value})} required /></label>
