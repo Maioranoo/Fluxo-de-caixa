@@ -1,0 +1,82 @@
+.mobile-report-header, .mobile-finance-report { display: none; }
+.report-statement-return { display: none; }
+.report-readonly-category-icon { display: inline-flex; align-items: center; margin-right: 6px; vertical-align: middle; }
+.report-readonly-category-icon svg { width: 14px; height: 14px; }
+@media screen and (max-width: 800px) {
+  main:has(> .mobile-report-header) { padding-left: calc(24px + env(safe-area-inset-left)); padding-right: calc(24px + env(safe-area-inset-right)); }
+  main:has(> .mobile-report-header) > .app-header { display: none; }
+  .legacy-finance-report, .report-desktop-loading { display: none; }
+  .mobile-report-header, .mobile-finance-report { display: block; font-family: "Family Summary Inter", Inter, sans-serif; }
+  .mobile-report-header { margin: 24px 0 20px; }
+  .mobile-report-header h1 { margin: 20px 0 4px; font-size: 28px; line-height: 34px; letter-spacing: -.025em; }
+  .mobile-report-header p { margin: 0 0 24px; color: var(--muted); font-size: 13px; line-height: 18px; }
+  .mobile-report-header button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; touch-action: manipulation; }
+  .mobile-report-header .report-back { padding: 0; color: var(--green); background: transparent; font-size: 14px; font-weight: 600; }
+  .report-back > span { font-size: 25px; font-weight: 400; }
+  .mobile-report-header .report-period { max-width: 100%; padding: 10px 14px; border-radius: 999px; background: var(--deep-green, #112c25); color: var(--paper); font-size: 13px; font-weight: 600; }
+  .report-period > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+  .mobile-finance-report { display: grid; gap: 18px; padding-bottom: 8px; }
+  .report-mobile-card { min-width: 0; padding: 16px; border-radius: 20px; background: var(--paper); }
+  .mobile-finance-report h2 { margin: 0 0 12px; font-size: 18px; line-height: 24px; letter-spacing: -.015em; }
+  .report-chart-legend { display: grid; gap: 6px; margin: 0 0 18px; }
+  .report-chart-legend > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; }
+  .report-chart-legend dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .report-chart-legend dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .report-chart-legend i { width: 12px; height: 12px; border-radius: 50%; }
+  .report-chart-legend .income, .report-month-columns .income { background: var(--green); }
+  .report-chart-legend .expense, .report-month-columns .expense { background: #112c25; }
+  .mobile-finance-report .report-positive, .report-month-balance.positive strong { color: var(--green); }
+  .mobile-finance-report .report-negative, .report-month-balance.negative strong { color: var(--red); }
+  .report-month-chart { width: 100%; min-width: 0; }
+  .report-month-columns { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 150px; border-bottom: 1px solid var(--line); }
+  .report-month-columns i { display: block; flex: 0 0 18px; width: 18px; border-radius: 5px 5px 0 0; }
+  .report-month-chart > span { display: block; margin-top: 6px; text-align: center; color: var(--muted); font-size: 12px; line-height: 18px; }
+  .report-month-balance { display: grid; gap: 6px; }
+  .report-month-balance > span { font-size: 14px; font-weight: 600; }
+  .report-month-balance strong { font-size: 20px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .report-month-balance small { color: var(--muted); font-size: 12px; line-height: 17px; }
+  .report-category-distribution { min-width: 0; margin-top: 6px; }
+  .report-category-distribution > h2 { margin-bottom: 16px; }
+  .report-donut { position: relative; width: 150px; height: 150px; margin: 0 auto 18px; }
+  .report-donut svg { display: block; }
+  .report-donut [role=button] { cursor: pointer; }
+  .report-donut [role=button]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .finora-mobile-statement .report-statement-return { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 12px; padding: 0; border: 0; color: var(--green); background: transparent; font: 600 14px/20px "Family Summary Inter", Inter, sans-serif; touch-action: manipulation; }
+  .report-statement-return > span { font-size: 24px; font-weight: 400; }
+  .report-statement-return:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .report-donut > div { position: absolute; inset: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+  .report-donut strong { max-width: 100%; color: var(--ink); line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .report-donut span { color: var(--muted); font-size: 12px; }
+  .report-category-legend { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .report-category-legend button { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 6px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; touch-action: manipulation; }
+  .report-category-legend button[aria-pressed=true] { background: var(--green-soft); box-shadow: inset 0 0 0 1px var(--green); }
+  .report-category-legend .statement-category-icon svg { width: 18px; height: 18px; }
+  .report-category-name { min-width: 0; font-size: 14px; line-height: 19px; overflow-wrap: anywhere; }
+  .report-category-amount { display: grid; gap: 3px; text-align: right; font-variant-numeric: tabular-nums; }
+  .report-category-amount strong { font-size: 13px; line-height: 18px; font-weight: 600; }
+  .report-category-amount small { color: var(--muted); font-size: 12px; }
+  .report-selection-hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+  .report-mobile-details > summary { min-height: 44px; cursor: pointer; color: var(--ink); font-size: 15px; font-weight: 600; }
+  .report-mobile-details > summary > span { display: block; margin: 4px 0 0 16px; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .app-shell .report-mobile-details .report-section { padding: 20px 0 0; border: 0; }
+  .report-mobile-details .report-section h3 { margin-bottom: 12px; font-size: 16px; }
+  .report-mobile-details .table-wrap tr { border: 1px solid var(--line); }
+  .report-mobile-details .desktop-category-cell { justify-content: flex-end; }
+  .report-mobile-details .report-total { font-size: 13px; }
+  .report-print-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; border: 0; border-radius: 13px; background: #112c25; color: var(--paper); font-size: 14px; font-weight: 600; touch-action: manipulation; }
+  .report-mobile-empty { display: grid; justify-items: center; gap: 10px; padding: 24px 0 12px; color: var(--muted); text-align: center; }
+  .report-mobile-empty strong { color: var(--ink); font-size: 15px; }
+  .report-mobile-empty p { margin: 0; font-size: 13px; line-height: 18px; }
+  .report-loading > div:first-child { display: flex; align-items: center; gap: 10px; min-height: 180px; color: var(--muted); }
+  .report-loading > div:last-child { min-height: 250px; }
+  .mobile-finance-report button:active, .mobile-report-header button:active { opacity: .75; }
+  .mobile-finance-report button:focus-visible, .mobile-report-header button:focus-visible, .report-mobile-details > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .report-query-error { padding: 18px; border-radius: 20px; background: var(--paper); font-family: "Family Summary Inter", Inter, sans-serif; }
+}
+@media screen and (max-width: 359px) {
+  .report-category-legend button { gap: 6px; padding: 6px 0; }
+  .report-category-amount strong { font-size: 12px; }
+}
+@media print {
+  .legacy-finance-report .statement-category-icon { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
