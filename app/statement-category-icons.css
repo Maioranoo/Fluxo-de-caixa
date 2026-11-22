@@ -1,0 +1,12 @@
+/* Opt-in statement icons only. Readonly summary/report lists do not use these classes. */
+.statement-category-icon { display: inline-grid; place-items: center; flex-shrink: 0; vertical-align: middle; border-radius: 7px; }
+.statement-category-icon svg { flex-shrink: 0; }
+.desktop-category-cell { display: inline-flex; align-items: center; gap: 8px; }
+.desktop-category-cell > .statement-category-icon svg { width: 18px; height: 18px; }
+.income-arrow > .statement-category-icon { border-radius: inherit; }
+.income-arrow > .statement-category-icon svg { width: 20px; height: 20px; }
+@media screen and (max-width: 800px) {
+  .finora-mobile-statement .finora-expense-card .finora-category-symbol { background: transparent; }
+  .finora-category-symbol > .statement-category-icon { border-radius: inherit; }
+  .finora-category-symbol > .statement-category-icon svg { transform: none; }
+}

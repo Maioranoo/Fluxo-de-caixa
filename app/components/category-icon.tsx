@@ -1,5 +1,6 @@
 import type {ReactNode} from "react";
 import {resolveCategoryAppearance,type CategoryIconKey} from "../lib/category-appearance";
+import type {Category,CategoryKind} from "../lib/finance-ui";
 
 const shapes: Record<CategoryIconKey,ReactNode> = {
   home:<><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></>,
@@ -26,7 +27,17 @@ export function categoryIconForeground(color: string) {
   const background=luminance(color),ink=luminance("#17231f");
   return 1.05/(background+.05)>=(Math.max(background,ink)+.05)/(Math.min(background,ink)+.05)?"#ffffff":"#17231f";
 }
-export function CategoryBadge({appearance,size=40}: {appearance?: {iconKey?:string|null;colorKey?:string|null}|null;size?:number}) {
+export function CategoryBadge({appearance,size=40,className}: {appearance?: {iconKey?:string|null;colorKey?:string|null}|null;size?:number|string;className?:string}) {
   const resolved=resolveCategoryAppearance(appearance);
-  return <span className="category-badge" data-icon-key={resolved.iconKey} data-color-key={resolved.colorKey} style={{backgroundColor:resolved.color,color:categoryIconForeground(resolved.color),width:size,height:size}} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true">{shapes[resolved.iconKey]}</svg></span>;
+  return <span className={`category-badge${className?` ${className}`:""}`} data-icon-key={resolved.iconKey} data-color-key={resolved.colorKey} style={{backgroundColor:resolved.color,color:categoryIconForeground(resolved.color),width:size,height:size}} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true">{shapes[resolved.iconKey]}</svg></span>;
+}
+
+/** The map is supplied by the current family's view, never shared across sessions/families. */
+export function categoryForMovement(categories:ReadonlyMap<number,Category>,id:number|null,kind:CategoryKind) {
+  const category=id===null?undefined:categories.get(id);
+  return category?.kind===kind?category:undefined;
+}
+
+export function CategoryIcon({category,size}:{category?:Category|null;size?:number}) {
+  return <CategoryBadge appearance={category??{iconKey:"tag",colorKey:"neutral"}} size={size??"100%"} className="statement-category-icon"/>;
 }
