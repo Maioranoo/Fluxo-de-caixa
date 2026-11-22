@@ -24,7 +24,7 @@ before(async () => {
   const statements = [
     "INSERT INTO households(id,name,slug,allow_income,created_at) VALUES(1,'Família sintética A','fixture-a',0,'2020-01-01 00:00:00'),(2,'Família sintética B','fixture-b',1,'2021-02-03 04:05:06')",
     "INSERT INTO household_members(id,household_id,user_id,email,display_name,role) VALUES(11,1,'legacy-a','a@example.invalid','Pessoa A','owner'),(22,2,'legacy-b','b@example.invalid','Pessoa B','member')",
-    "INSERT INTO categories(id,household_id,name,kind) VALUES(101,1,'Categoria A','expense'),(201,2,'Categoria B','income')",
+    "INSERT INTO categories(id,household_id,name,kind,icon_key,color_key) VALUES(101,1,'Categoria A','expense','home','green'),(201,2,'Categoria B','income','briefcase','deep-green')",
     "INSERT INTO payment_methods(id,household_id,key,name,is_card) VALUES(31,1,'pix','Pix',0),(32,2,'card-synthetic','Cartão fictício',1)",
     "INSERT INTO import_batches(id,household_id,original_filename,file_hash,source_type,mode,reference_month,imported_by_member_id,imported_by_name,item_count,total_cents) VALUES(501,1,'sintetico.csv','synthetic-hash','csv','full','2026-01',11,'Pessoa A',1,99999999999)",
     "INSERT INTO category_rules(id,household_id,category_id,pattern,source) VALUES(601,1,101,'ficticio','learned')",
@@ -41,6 +41,7 @@ after(async () => { if (mf) await mf.dispose(); });
 
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
+  assert.equal(backup.schemaVersion, 8);
   assert.equal(Object.keys(backup.counts).length, 10);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
@@ -51,6 +52,7 @@ test("D1: snapshot includes every application table, both families, hidden incom
   assert.match(text, /2020-01-02 03:04:05/);
   assert.match(text, /legacy-a/);
   assert.match(text, /synthetic-installments/);
+  assert.match(text, /icon_key/); assert.match(text, /briefcase/); assert.match(text, /deep-green/);
   assert.equal((await validateBackup(text)).integrity, backup.integrity);
   assert.match(backupSnapshotSql(), /^WITH volume/);
 });

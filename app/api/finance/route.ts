@@ -11,6 +11,7 @@ import { chunkD1InsertValues } from "../../lib/server/d1-insert-batching.ts";
 import { InvalidFinanceMonthsError, loadFinanceData } from "../../lib/server/finance-data.ts";
 import { measureOperation, markErrorObserved } from "../../lib/server/observability/measure.ts";
 import { observabilityForRequest } from "../../lib/server/observability/runtime.ts";
+import { InvalidCategoryAppearanceError, parseCategoryAppearance } from "../../lib/category-appearance.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request);
@@ -47,13 +48,14 @@ export async function POST(request: Request) {
       return Response.json({ income: { ...income, category: ownedCategory.name } }, { status: 201 });
     }
     if (body.type === "category") {
+      const appearance = parseCategoryAppearance(body);
       const name = normalizeCategoryName(body.name), kind = body.kind;
       if (!name) return invalid("A categoria deve conter letras e ter no máximo 60 caracteres.");
       if (!isCategoryKind(kind)) return invalid("Selecione onde a categoria será usada.");
       const [household] = await db.select({ allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1);
       if (kind === "income" && !household?.allowIncome) return Response.json({ error: "Categorias de entrada não estão disponíveis para esta carteira." }, { status: 403 });
       try {
-        const [category] = await db.insert(categories).values({ householdId: context.householdId, name, kind }).returning({ id: categories.id, name: categories.name, kind: categories.kind });
+        const [category] = await db.insert(categories).values({ householdId: context.householdId, name, kind, ...appearance }).returning({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey });
         logger.info("category_created", { operation: "category.create", outcome: "success", durationMs: performance.now() - started });
         return Response.json({ category }, { status: 201 });
       } catch { return Response.json({ error: "Essa categoria já existe nesta família." }, { status: 409 }); }
@@ -152,6 +154,7 @@ export async function PATCH(request: Request) {
     }
     const id = parsePositiveSafeInteger(body.id);
     if ((body.type !== "category" && body.type !== "payment") || !id) return invalid("Solicitação inválida.");
+    const appearance = body.type === "category" ? parseCategoryAppearance(body,true) : {};
     try {
       if (body.type === "payment") {
         const name = normalizePaymentName(body.name);
@@ -173,7 +176,7 @@ export async function PATCH(request: Request) {
           : await db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, id))).limit(1);
         if (linked.length) return Response.json({ error: "Essa categoria já possui lançamentos e não pode mudar de tipo." }, { status: 409 });
       }
-      const [category] = await db.update(categories).set({ name, kind }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id, name: categories.name, kind: categories.kind });
+      const [category] = await db.update(categories).set({ name, kind, ...appearance }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey });
       return category ? Response.json({ category }) : Response.json({ error: "Categoria não encontrada." }, { status: 404 });
     } catch { return Response.json({ error: "Já existe uma categoria com esse nome." }, { status: 409 }); }
   } catch (error) { return accessResponse(error, logger, started); }
@@ -223,6 +226,6 @@ export async function DELETE(request: Request) {
   } catch (error) { return accessResponse(error, logger, started); }
 }
 
-function accessResponse(error: unknown, logger?: ReturnType<typeof observabilityForRequest>["logger"], started = performance.now()) { if (error instanceof AccessError) return Response.json({ error: error.message }, { status: error.status, headers: error.headers }); if (logger && markErrorObserved(error)) logger.error("unexpected_error", { operation: "finance.request", status: 500, durationMs: performance.now() - started, ...(error instanceof Error ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack } : {}) }); return Response.json({ error: "Não foi possível acessar os dados agora." }, { status: 500 }); }
+function accessResponse(error: unknown, logger?: ReturnType<typeof observabilityForRequest>["logger"], started = performance.now()) { if (error instanceof InvalidCategoryAppearanceError) return invalid(error.message); if (error instanceof AccessError) return Response.json({ error: error.message }, { status: error.status, headers: error.headers }); if (logger && markErrorObserved(error)) logger.error("unexpected_error", { operation: "finance.request", status: 500, durationMs: performance.now() - started, ...(error instanceof Error ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack } : {}) }); return Response.json({ error: "Não foi possível acessar os dados agora." }, { status: 500 }); }
 function invalid(error: string) { return Response.json({ error }, { status: 400 }); }
 function addMonths(date: string, offset: number) { const [year, month, day] = date.split("-").map(Number); const first = new Date(Date.UTC(year, month - 1 + offset, 1)); const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate(); return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`; }

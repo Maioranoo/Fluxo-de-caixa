@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { CategoryColorKey, CategoryIconKey } from "../app/lib/category-appearance";
 
 export const requestRateLimits = sqliteTable("request_rate_limits", {
   bucketKey: text("bucket_key").primaryKey(),
@@ -33,7 +34,9 @@ export const categories = sqliteTable("categories", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   householdId: integer("household_id").references(() => households.id),
   name: text("name").notNull(),
-  kind: text("kind").notNull().default("expense"),
+  kind: text("kind").$type<"expense" | "income">().notNull().default("expense"),
+  iconKey: text("icon_key").$type<CategoryIconKey>(),
+  colorKey: text("color_key").$type<CategoryColorKey>(),
 }, t => [uniqueIndex("idx_categories_household_name").on(t.householdId, t.name)]);
 
 export const paymentMethods = sqliteTable("payment_methods", {

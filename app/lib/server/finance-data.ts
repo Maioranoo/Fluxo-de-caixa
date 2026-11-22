@@ -20,7 +20,7 @@ export async function loadFinanceData(request: Request, month: string, months: s
   const db = getDb();
   const { logger, config } = observabilityForRequest(request);
   const queries = [
-    db.select({ id: categories.id, name: categories.name, kind: categories.kind }).from(categories).where(eq(categories.householdId, context.householdId)).orderBy(asc(categories.name)),
+    db.select({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey }).from(categories).where(eq(categories.householdId, context.householdId)).orderBy(asc(categories.name)),
     db.select({ id: expenses.id, amountCents: expenses.amountCents, description: expenses.description, categoryId: expenses.categoryId, category: categories.name, paymentMethod: expenses.paymentMethod, person: expenses.person, occurredAt: expenses.occurredAt, referenceMonth: expenses.referenceMonth, importBatchId: expenses.importBatchId, installmentGroupId: expenses.installmentGroupId })
       .from(expenses).leftJoin(categories, and(eq(expenses.categoryId, categories.id), eq(categories.householdId, context.householdId)))
       .where(and(eq(expenses.householdId, context.householdId), or(inArray(expenses.referenceMonth, requestedMonths), and(isNull(expenses.referenceMonth), gte(expenses.occurredAt, start), lt(expenses.occurredAt, end))))).orderBy(asc(expenses.occurredAt), asc(expenses.id)),
