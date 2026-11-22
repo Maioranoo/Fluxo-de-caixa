@@ -169,7 +169,7 @@ test("nova entrada permite criar e selecionar categoria de entrada no formulári
 test("novo gasto e edição aceitam sem categoria por padrão", async () => {
   const page = await readFile(new URL("../app/components/finance-dashboard.tsx", import.meta.url), "utf8");
   const api = await readFile(new URL("../app/api/finance/route.ts", import.meta.url), "utf8");
-  const newExpense = page.match(/tab === "novo"[\s\S]*?tab === "gastos"/)?.[0] ?? "";
+  const newExpense = page.match(/\{tab === "novo" && <section[\s\S]*?\{tab === "gastos" &&/)?.[0] ?? "";
   assert.notEqual(newExpense, "");
   assert.match(newExpense, /<option value="">Sem categoria<\/option>/);
   assert.doesNotMatch(newExpense, /<select value=\{form\.categoryId\}[^>]*required/);
