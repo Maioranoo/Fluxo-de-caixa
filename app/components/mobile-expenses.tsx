@@ -47,7 +47,7 @@ export function MobileExpenseCard({ expense, paymentName, onEdit, onDelete }: { 
   </li>;
 }
 
-function FilterChoices({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function FilterChoices({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   const id = useId();
   return <fieldset className="finora-expense-filter-group"><legend>{title}</legend><div>{options.map(option => <label key={option.value}><input className="sr-only" type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)}/><span>{option.label}</span></label>)}</div></fieldset>;
 }

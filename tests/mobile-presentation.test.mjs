@@ -8,18 +8,20 @@ const require = createRequire(import.meta.url);
 const { createElement } = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const compiled = buildSync({
-  stdin: { contents: 'export { StatusNotice } from "./app/components/ui"; export { FinancialSummary } from "./app/components/finance-summary"; export { MobileMoreOptions, MobileNavigation } from "./app/components/app-shell";', resolveDir: process.cwd() },
+  stdin: { contents: 'export { StatusNotice } from "./app/components/ui"; export { FinancialSummary } from "./app/components/finance-summary"; export { MobileMoreOptions, MobileNavigation } from "./app/components/app-shell"; export { MobileMoreMenu } from "./app/components/mobile-more-menu";', resolveDir: process.cwd() },
   bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", packages: "external",
 });
 const compiledModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(require, compiledModule, compiledModule.exports);
-const { FinancialSummary, MobileMoreOptions, MobileNavigation, StatusNotice } = compiledModule.exports;
+const { FinancialSummary, MobileMoreOptions, MobileMoreMenu, MobileNavigation, StatusNotice } = compiledModule.exports;
 
 test("mobile keeps four destinations and launches expenses directly without income", () => {
   assert.deepEqual(mobileNavigationItems.map(item => item.id), ["resumo", "gastos", "lancar", "mais"]);
   assert.equal(mobileLaunchTarget(false), "novo");
   assert.equal(mobileLaunchTarget(true), "launch");
-  for (const tab of ["categorias", "relatorio", "admin", "entradas"]) assert.equal(mobileActiveDestination(tab), "mais");
+  for (const tab of ["categorias", "relatorio", "admin"]) assert.equal(mobileActiveDestination(tab), "mais");
+  assert.equal(mobileActiveDestination("entradas"), "gastos");
+  assert.equal(mobileNavigationItems[1].label, "Extrato");
   assert.equal(mobileActiveDestination("novo"), "lancar");
 });
 
@@ -39,12 +41,18 @@ test("income-enabled summary preserves income, expense and monthly balance", () 
 });
 
 test("mobile menu exposes existing destinations according to income/admin permissions", () => {
-  const props = { allowIncome: false, isAdmin: false, households: [], selectedHousehold: "1", onNavigate() {}, onHouseholdChange() {} };
+  const props = { allowIncome: false, isAdmin: false, households: [{ id: 1, name: "Família sintética", allowIncome: false }, { id: 2, name: "Outra família", allowIncome: true }], selectedHousehold: "1", householdName: "Família sintética", currentMember: "Ana Exemplo", onNavigate() {}, onHouseholdChange() {}, onImport() {} };
   const html = renderToStaticMarkup(createElement(MobileMoreOptions, props));
   assert.match(html, /Categorias/); assert.match(html, /Relatório/);
+  assert.match(html, /Família sintética/); assert.match(html, /Ana Exemplo/);
+  assert.match(html, /Importações/);
+  assert.match(html, /Navegar/); assert.match(html, /Organizar/);
   assert.doesNotMatch(html, /Entradas|administrativo|Selecionar carteira/);
   const income = renderToStaticMarkup(createElement(MobileMoreOptions, { ...props, allowIncome: true }));
   assert.match(income, /Entradas/);
+  const unifiedMenu = renderToStaticMarkup(createElement(MobileMoreMenu, { ...props, allowIncome: true }));
+  assert.doesNotMatch(unifiedMenu, /Entradas/);
+  assert.match(unifiedMenu, /Importações/);
   const admin = renderToStaticMarkup(createElement(MobileMoreOptions, { ...props, isAdmin: true, households: [{ id: 1, name: "Família sintética", allowIncome: false }] }));
   assert.match(admin, /administrativo/); assert.match(admin, /Selecionar carteira/);
   assert.doesNotMatch(admin, /Entradas/);
