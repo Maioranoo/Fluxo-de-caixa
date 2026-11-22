@@ -3,6 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppSidebar, MobileMoreOptions, MobileNavigation, MobileWalletContext, PageHeader, type NavigationItem } from "./app-shell";
 import { Bars, FinancialSummary, Metric } from "./finance-summary";
+import { summaryCategoryRows } from "./summary-category-appearance";
 import { MobileFinanceSummary, MobileSummaryHeader, MobileSummaryLoading } from "./mobile-finance-summary";
 import { MobileStatement, MobileStatementHeader, MobileStatementLoading, type StatementType } from "./mobile-statement";
 import { FinancialDateInput, FinancialFormHeader, FinancialFormSupport, FinancialMoneyInput, FinancialSelect } from "./financial-fields";
@@ -191,6 +192,7 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
 
   const total = useMemo(() => data.expenses.reduce((sum, item) => sum + item.amountCents, 0), [data]);
   const byCategory = useMemo(() => groupExpenseCategories(data.expenses), [data]);
+  const summaryCategories = useMemo(() => summaryCategoryRows(byCategory, data.expenses, data.categories), [byCategory, data.expenses, data.categories]);
   const byPayment = useMemo(() => groupTotals(data.expenses, item => paymentIsCard(item.paymentMethod, data.payments) ? "cards" : `payment:${item.paymentMethod ?? ""}`), [data]);
   const cardKeys = new Set([...data.payments.filter(payment => paymentIsCard(payment.key, data.payments)).map(payment => payment.key), ...data.expenses.filter(item => paymentIsCard(item.paymentMethod, data.payments)).map(item => item.paymentMethod!)]);
   const cardTotals = [...cardKeys].map(key => ({ name: paymentName(key), total: data.expenses.filter(item => item.paymentMethod === key).reduce((sum, item) => sum + item.amountCents, 0) }));
@@ -638,8 +640,8 @@ export function FinanceDashboard({ initialFinance = null }: { initialFinance?: I
           <FinancialSummary allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expensesTotal={total} incomeTotal={incomeTotal} balance={balance} expenseCount={data.expenses.length} incomeCount={data.incomes.length}/>
           <div className="mobile-summary-actions mobile-only"><button type="button" className="primary" onClick={()=>openTab("novo")}><Icon name="plus"/>Novo gasto</button></div>
           <div className="mini-grid">{cardTotals.map(item => <Metric key={item.name} label={item.name} value={item.total}/>)}{cardTotals.length > 1 && <Metric label="Cartões somados" value={cardsTotal}/>}</div>
-          <div className="content-grid"><Panel title="Por categoria"><Bars rows={byCategory}/></Panel><Panel title="Por pagamento"><Bars rows={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))}/></Panel></div>
-        </section><MobileFinanceSummary key={`${selectedHousehold}:${month}`} allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expenses={data.expenses} incomes={data.incomes} expensesTotal={total} incomeTotal={incomeTotal} categories={byCategory} paymentTotals={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))} cardTotals={cardTotals} cardsTotal={cardsTotal} paymentName={paymentName} onNavigate={openSummaryDestination} onEditExpense={startExpenseEdit} onEditIncome={startIncomeEdit}/></>}
+          <div className="content-grid"><Panel title="Por categoria"><Bars rows={summaryCategories}/></Panel><Panel title="Por pagamento"><Bars rows={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))}/></Panel></div>
+        </section><MobileFinanceSummary key={`${selectedHousehold}:${month}`} allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expenses={data.expenses} incomes={data.incomes} expensesTotal={total} incomeTotal={incomeTotal} categories={summaryCategories} categoryCatalog={data.categories} paymentTotals={byPayment.map(x => ({...x, name: x.name === "cards" ? "Cartões" : paymentName(x.name.slice("payment:".length) || null)}))} cardTotals={cardTotals} cardsTotal={cardsTotal} paymentName={paymentName} onNavigate={openSummaryDestination} onEditExpense={startExpenseEdit} onEditIncome={startIncomeEdit}/></>}
         {tab === "novo" && <section className="narrow"><Panel className="mobile-form-panel financial-form-surface" title="Registrar novo gasto" eyebrow="Novo lançamento"><form className="form" onSubmit={addExpense} aria-busy={savingExpense}>
           <label>Valor (R$)<FinancialMoneyInput disabled={isPending("addExpense")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={form.amount} onChange={e => setForm({...form, amount:e.target.value})} required /></label>
           <label className="wide">Onde foi gasto?<input disabled={isPending("addExpense")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Mercado Central" value={form.description} onChange={e => setForm({...form, description:e.target.value})} required /></label>

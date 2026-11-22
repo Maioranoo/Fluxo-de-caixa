@@ -1,0 +1,12 @@
+/* Category metadata is opted in only by the summary; payment/report bars stay unchanged. */
+.summary-desktop .summary-category-label,
+.finora-mobile-summary .summary-category-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.summary-desktop .summary-category-label > span:last-child,
+.finora-mobile-summary .summary-category-label > span:last-child { min-width: 0; }
+.summary-category-label > .statement-category-icon { border-radius: 6px; }
+.summary-category-label > .statement-category-icon svg { width: 14px; height: 14px; }
+@media screen and (max-width: 800px) {
+  .finora-mobile-summary .summary-movement-category { background: transparent; }
+  .summary-movement-category > .statement-category-icon { border-radius: inherit; }
+  .summary-movement-category > .statement-category-icon svg { width: 20px; height: 20px; transform: none; }
+}

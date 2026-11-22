@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Icon } from "./icons";
-import { formatDate, formatMoney, type Expense, type Income } from "../lib/finance-ui";
+import { CategoryIcon, categoryForMovement } from "./category-icon";
+import { summaryCategoryColor, type SummaryTotalRow } from "./summary-category-appearance";
+import { formatDate, formatMoney, type Category, type Expense, type Income } from "../lib/finance-ui";
 
-type TotalRow = { name: string; total: number };
+type TotalRow = SummaryTotalRow;
 type Movement = Expense | Income;
 type Props = {
   allowIncome: boolean;
@@ -14,6 +16,7 @@ type Props = {
   expensesTotal: number;
   incomeTotal: number;
   categories: TotalRow[];
+  categoryCatalog?: Category[];
   paymentTotals: TotalRow[];
   cardTotals: TotalRow[];
   cardsTotal: number;
@@ -45,13 +48,14 @@ function SummaryEmpty({ title, children }: { title: string; children: React.Reac
   return <div className="finora-summary-empty"><span className="finora-empty-symbol"><Icon name="wallet" size={28}/></span><strong>{title}</strong><p>{children}</p></div>;
 }
 
-export function MobileRecentMovements({ type, rows, paymentName, onEdit, onViewAll }: { type: "expense" | "income"; rows: Movement[]; paymentName: Props["paymentName"]; onEdit: (row: Movement) => void; onViewAll: () => void }) {
+export function MobileRecentMovements({ type, rows, categoryCatalog, paymentName, onEdit, onViewAll }: { type: "expense" | "income"; rows: Movement[]; categoryCatalog?:Category[]; paymentName: Props["paymentName"]; onEdit: (row: Movement) => void; onViewAll: () => void }) {
   const income = type === "income";
+  const categoryById=useMemo(()=>new Map((categoryCatalog??[]).map(category=>[category.id,category])),[categoryCatalog]);
   return <div className={`finora-recents ${type}`}>
     <h2>{income ? "Receitas recentes" : "Despesas recentes"}</h2>
     {rows.length ? <ul>{rows.map(row => <li key={row.id}>
       <button type="button" className="finora-movement" onClick={() => onEdit(row)} aria-label={`Editar ${income ? "entrada" : "gasto"}: ${row.description || "Sem descrição"}, ${formatMoney(row.amountCents)}`}>
-        <span className="finora-movement-icon"><Icon name={income ? "arrowDown" : "arrowUp"} size={20}/></span>
+        <span className="finora-movement-icon summary-movement-category"><CategoryIcon category={categoryForMovement(categoryById,row.categoryId,type)}/></span>
         <span className="finora-movement-copy"><strong>{row.description || "Sem descrição"}</strong><span>{row.category || "Sem categoria"}{!income && ` · ${paymentName((row as Expense).paymentMethod)}`}</span><small>{row.person ? `${row.person} · ` : ""}{row.occurredAt ? formatDate(row.occurredAt) : "Data não informada"}</small></span>
         <b className="finora-movement-value">{income ? "+" : "−"} {formatMoney(row.amountCents)}</b>
       </button>
@@ -60,15 +64,15 @@ export function MobileRecentMovements({ type, rows, paymentName, onEdit, onViewA
   </div>;
 }
 
-function SummaryBars({ rows }: { rows: TotalRow[] }) {
+export function SummaryBars({ rows }: { rows: TotalRow[] }) {
   const max = Math.max(1, ...rows.map(row => row.total));
   return <ul className="finora-summary-bars">{rows.map((row, index) => <li key={row.name}>
-    <div><span>{row.name}</span><b>{formatMoney(row.total)}</b></div>
-    <div className="finora-summary-track" aria-hidden="true"><i className={index ? "secondary" : undefined} style={{ width: `${Math.max(0, Math.min(100, row.total / max * 100))}%` }}/></div>
+    <div><span className={"category" in row?"summary-category-label":undefined}>{"category" in row?<><CategoryIcon category={row.category} size={20}/><span>{row.name}</span></>:row.name}</span><b>{formatMoney(row.total)}</b></div>
+    <div className="finora-summary-track" aria-hidden="true"><i className={index ? "secondary" : undefined} style={{ width: `${Math.max(0, Math.min(100, row.total / max * 100))}%`, ...("category" in row?{backgroundColor:summaryCategoryColor(row.category)}:{}) }}/></div>
   </li>)}</ul>;
 }
 
-export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome }: Props) {
+export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome }: Props) {
   const [expanded, setExpanded] = useState<"expense" | "income" | null>(null);
   const [allCategories, setAllCategories] = useState(false);
   const recentId = useId();
@@ -94,7 +98,7 @@ export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, income
 
     {/* The stable target stays mounted so aria-controls always resolves. */}
     <div id={recentId} hidden={!activeExpanded}>
-      {activeExpanded && <MobileRecentMovements type={activeExpanded} rows={activeExpanded === "income" ? recentMovements(incomes) : recentMovements(expenses)} paymentName={paymentName} onEdit={row => activeExpanded === "income" ? onEditIncome(row as Income) : onEditExpense(row as Expense)} onViewAll={() => onNavigate(activeExpanded === "income" ? "entradas" : "gastos")}/>}
+      {activeExpanded && <MobileRecentMovements type={activeExpanded} rows={activeExpanded === "income" ? recentMovements(incomes) : recentMovements(expenses)} categoryCatalog={categoryCatalog} paymentName={paymentName} onEdit={row => activeExpanded === "income" ? onEditIncome(row as Income) : onEditExpense(row as Expense)} onViewAll={() => onNavigate(activeExpanded === "income" ? "entradas" : "gastos")}/>}
     </div>
 
     <button type="button" className="finora-summary-shortcut" onClick={() => onNavigate("novo")}><span className="finora-shortcut-icon"><Icon name="plus"/></span><span><strong>Novo gasto</strong><small>Registrar uma despesa</small></span><Chevron/></button>
