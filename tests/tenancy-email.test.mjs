@@ -98,6 +98,25 @@ test("ordinary member cannot switch family or call administrative endpoints", as
   });
 });
 
+test("ordinary member cannot create, edit or remove administrative data", async () => {
+  await fixture(async ({ tenancy, db, sqlite }) => {
+    const before = sqlite.prepare("SELECT * FROM household_members ORDER BY id").all();
+    const admin = load("../app/api/admin/households/route.ts", {
+      "../../../../db": { getDb: () => db }, "../../../../db/tenancy": tenancy,
+      "../../../../db/schema": schema, "../../../lib/validation": validation,
+      "../../security": { assertSameSite() {}, readJsonObject() { throw new Error("Unauthorized body must not be processed"); } },
+      "../../../lib/server/observability/measure.ts": {},
+      "../../../lib/server/observability/runtime.ts": { observabilityForRequest: () => ({ logger }) },
+    });
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      const response = await admin[method](request("member@example.test"));
+      assert.equal(response.status, 403, method);
+    }
+    assert.deepEqual(sqlite.prepare("SELECT * FROM household_members ORDER BY id").all(), before);
+    assert.equal(sqlite.prepare("SELECT count(*) AS n FROM households").get().n, 2);
+  });
+});
+
 test("bootstrap only provisions explicitly configured founders; existing IDs remain intact", async () => {
   await fixture(async ({ tenancy, sqlite }) => {
     await assert.rejects(tenancy.requireHousehold(request("outsider@example.test")), { status: 403 });
