@@ -2,9 +2,10 @@
 
 import { useId, useMemo, useState } from "react";
 import { Icon } from "./icons";
+import { PrivacyEyeButton, usePrivateMoney } from "./mobile-value-privacy";
 import { CategoryIcon, categoryForMovement } from "./category-icon";
 import { summaryCategoryColor, type SummaryTotalRow } from "./summary-category-appearance";
-import { formatDate, formatMoney, type Category, type Expense, type Income } from "../lib/finance-ui";
+import { formatDate, type Category, type Expense, type Income } from "../lib/finance-ui";
 
 type TotalRow = SummaryTotalRow;
 type Movement = Expense | Income;
@@ -49,15 +50,16 @@ function SummaryEmpty({ title, children }: { title: string; children: React.Reac
 }
 
 export function MobileRecentMovements({ type, rows, categoryCatalog, paymentName, onEdit, onViewAll }: { type: "expense" | "income"; rows: Movement[]; categoryCatalog?:Category[]; paymentName: Props["paymentName"]; onEdit: (row: Movement) => void; onViewAll: () => void }) {
+  const {money,spokenMoney}=usePrivateMoney();
   const income = type === "income";
   const categoryById=useMemo(()=>new Map((categoryCatalog??[]).map(category=>[category.id,category])),[categoryCatalog]);
   return <div className={`finora-recents ${type}`}>
     <h2>{income ? "Receitas recentes" : "Despesas recentes"}</h2>
     {rows.length ? <ul>{rows.map(row => <li key={row.id}>
-      <button type="button" className="finora-movement" onClick={() => onEdit(row)} aria-label={`Editar ${income ? "entrada" : "gasto"}: ${row.description || "Sem descrição"}, ${formatMoney(row.amountCents)}`}>
+      <button type="button" className="finora-movement" onClick={() => onEdit(row)} aria-label={`Editar ${income ? "entrada" : "gasto"}: ${row.description || "Sem descrição"}, ${spokenMoney(row.amountCents)}`}>
         <span className="finora-movement-icon summary-movement-category"><CategoryIcon category={categoryForMovement(categoryById,row.categoryId,type)}/></span>
         <span className="finora-movement-copy"><strong>{row.description || "Sem descrição"}</strong><span>{row.category || "Sem categoria"}{!income && ` · ${paymentName((row as Expense).paymentMethod)}`}</span><small>{row.person ? `${row.person} · ` : ""}{row.occurredAt ? formatDate(row.occurredAt) : "Data não informada"}</small></span>
-        <b className="finora-movement-value">{income ? "+" : "−"} {formatMoney(row.amountCents)}</b>
+        <b className="finora-movement-value">{income ? "+" : "−"} {money(row.amountCents)}</b>
       </button>
     </li>)}</ul> : <SummaryEmpty title={income ? "Nenhuma receita neste mês" : "Nenhuma despesa neste mês"}>Os lançamentos deste período aparecerão aqui.</SummaryEmpty>}
     <button type="button" className="finora-text-action" onClick={onViewAll}>{income ? "Ver todas as entradas" : "Ver todos os gastos"}<Chevron/></button>
@@ -65,14 +67,16 @@ export function MobileRecentMovements({ type, rows, categoryCatalog, paymentName
 }
 
 export function SummaryBars({ rows }: { rows: TotalRow[] }) {
+  const {money}=usePrivateMoney();
   const max = Math.max(1, ...rows.map(row => row.total));
   return <ul className="finora-summary-bars">{rows.map((row, index) => <li key={row.name}>
-    <div><span className={"category" in row?"summary-category-label":undefined}>{"category" in row?<><CategoryIcon category={row.category} size={20}/><span>{row.name}</span></>:row.name}</span><b>{formatMoney(row.total)}</b></div>
+    <div><span className={"category" in row?"summary-category-label":undefined}>{"category" in row?<><CategoryIcon category={row.category} size={20}/><span>{row.name}</span></>:row.name}</span><b>{money(row.total)}</b></div>
     <div className="finora-summary-track" aria-hidden="true"><i className={index ? "secondary" : undefined} style={{ width: `${Math.max(0, Math.min(100, row.total / max * 100))}%`, ...("category" in row?{backgroundColor:summaryCategoryColor(row.category)}:{}) }}/></div>
   </li>)}</ul>;
 }
 
 export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome }: Props) {
+  const {money}=usePrivateMoney();
   const [expanded, setExpanded] = useState<"expense" | "income" | null>(null);
   const [allCategories, setAllCategories] = useState(false);
   const recentId = useId();
@@ -81,19 +85,20 @@ export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, income
   const balance = incomeTotal - expensesTotal;
   const expand = (type: "expense" | "income") => setExpanded(current => current === type ? null : type);
   const expandButton = (type: "expense" | "income") => <button type="button" className="finora-expand" aria-expanded={activeExpanded === type} aria-controls={recentId} onClick={() => expand(type)}><span>{activeExpanded === type ? "Esconder recentes" : "Mostrar recentes"}</span><Chevron direction={activeExpanded === type ? "up" : "down"}/></button>;
-  const largePair = allowIncome && Math.max(formatMoney(expensesTotal).length, formatMoney(incomeTotal).length) > 16;
+  const largePair = allowIncome && Math.max(money(expensesTotal).length, money(incomeTotal).length) > 16;
 
   return <section className="finora-mobile-summary" aria-label="Resumo financeiro do mês">
     <article className="finora-balance-card">
+      <PrivacyEyeButton/>
       <h2>{allowIncome ? "SALDO MENSAL" : "GASTOS DO MÊS"}</h2>
-      <strong className={formatMoney(allowIncome ? balance : expensesTotal).length > 16 ? "compact" : undefined}>{formatMoney(allowIncome ? balance : expensesTotal)}</strong>
+      <strong className={money(allowIncome ? balance : expensesTotal).length > 16 ? "compact" : undefined}>{money(allowIncome ? balance : expensesTotal)}</strong>
       <p>{allowIncome ? "Entradas menos gastos no período" : `${expenses.length} lançamento${expenses.length === 1 ? "" : "s"} no período`}</p>
       {!allowIncome && expandButton("expense")}
     </article>
 
     {allowIncome && <div className="finora-summary-pair" data-stacked={largePair || undefined}>
-      <article className="finora-indicator income"><h2>RECEITAS</h2><strong>{formatMoney(incomeTotal)}</strong>{expandButton("income")}</article>
-      <article className="finora-indicator expense"><h2>DESPESAS</h2><strong>{formatMoney(expensesTotal)}</strong>{expandButton("expense")}</article>
+      <article className="finora-indicator income"><h2>RECEITAS</h2><strong>{money(incomeTotal)}</strong>{expandButton("income")}</article>
+      <article className="finora-indicator expense"><h2>DESPESAS</h2><strong>{money(expensesTotal)}</strong>{expandButton("expense")}</article>
     </div>}
 
     {/* The stable target stays mounted so aria-controls always resolves. */}
@@ -111,7 +116,7 @@ export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, income
       </> : <SummaryEmpty title="Sem gastos neste mês">Escolha outro período ou registre um gasto para acompanhar suas categorias.</SummaryEmpty>}
     </section>
 
-    {cardTotals.length > 0 && <section className="finora-secondary-section" aria-label="Totais dos cartões"><h2>Cartões</h2><dl className="finora-card-totals">{cardTotals.map(row => <div key={row.name}><dt>{row.name}</dt><dd>{formatMoney(row.total)}</dd></div>)}{cardTotals.length > 1 && <div className="combined"><dt>Cartões somados</dt><dd>{formatMoney(cardsTotal)}</dd></div>}</dl></section>}
+    {cardTotals.length > 0 && <section className="finora-secondary-section" aria-label="Totais dos cartões"><h2>Cartões</h2><dl className="finora-card-totals">{cardTotals.map(row => <div key={row.name}><dt>{row.name}</dt><dd>{money(row.total)}</dd></div>)}{cardTotals.length > 1 && <div className="combined"><dt>Cartões somados</dt><dd>{money(cardsTotal)}</dd></div>}</dl></section>}
     <section className="finora-secondary-section" aria-label="Distribuição por pagamento"><h2>Por pagamento</h2>{paymentTotals.length ? <div className="finora-payment-bars"><SummaryBars rows={paymentTotals}/></div> : <SummaryEmpty title="Nenhum pagamento neste período">Os totais por forma de pagamento aparecem ao registrar gastos.</SummaryEmpty>}</section>
     <span className="sr-only">Resumo de {monthLabel}.</span>
   </section>;

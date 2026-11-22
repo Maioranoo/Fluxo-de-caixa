@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { usePrivateMoney } from "./mobile-value-privacy";
 import { DialogFrame } from "./ui";
 import { FilterChoices, MobileExpenseCard } from "./mobile-expenses";
 import { CategoryIcon, categoryForMovement } from "./category-icon";
-import { formatDate, formatMoney, type Category, type Expense, type Income, type Payment } from "../lib/finance-ui";
+import { formatDate, type Category, type Expense, type Income, type Payment } from "../lib/finance-ui";
 
 export type StatementType = "all" | "expense" | "income";
 type Movement = { type: "expense"; record: Expense } | { type: "income"; record: Income };
@@ -41,16 +42,18 @@ export function MobileStatementLoading() {
 }
 
 function IncomeCard({income,category,onEdit,onDelete,busy}: {income: Income; category?:Category; onEdit: Props["onEditIncome"]; onDelete: Props["onDeleteIncome"]; busy?: boolean}) {
-  return <li className="finora-expense-card finora-income-card" data-wide-value={formatMoney(income.amountCents).length > 15 || undefined}>
-    <button type="button" className="finora-expense-select" disabled={income.id <= 0} onClick={() => onEdit(income)} aria-label={`Editar entrada: ${income.description}, ${formatMoney(income.amountCents)}`}>
+  const {money,spokenMoney}=usePrivateMoney();
+  return <li className="finora-expense-card finora-income-card" data-wide-value={money(income.amountCents).length > 15 || undefined}>
+    <button type="button" className="finora-expense-select" disabled={income.id <= 0} onClick={() => onEdit(income)} aria-label={`Editar entrada: ${income.description}, ${spokenMoney(income.amountCents)}`}>
       <span className="finora-expense-symbol finora-category-symbol"><CategoryIcon category={category}/></span>
       <span className="finora-expense-copy"><strong>{income.description}</strong><span>{income.category || "Sem categoria"}</span><small>{income.person} · {formatDate(income.occurredAt)}</small></span>
-      <b className="finora-expense-value">+ {formatMoney(income.amountCents)}</b>
+      <b className="finora-expense-value">+ {money(income.amountCents)}</b>
     </button><button type="button" className="finora-expense-delete" disabled={busy || income.id <= 0} aria-label={`Excluir entrada: ${income.description}`} onClick={() => onDelete(income.id)}><Icon name="trash" size={17}/></button>
   </li>;
 }
 
 export function MobileStatement({expenses,incomes,allowIncome,type:requestedType,monthLabel,categories,payments,paymentName,onTypeChange,onOpenMonth,onImport,onNewExpense,onEditExpense,onDeleteExpense,onEditIncome,onDeleteIncome,deletingIncome,initialCategory,onReturnToReport}: Props) {
+  const {money}=usePrivateMoney();
   const type = allowIncome ? requestedType : "expense";
   const categoryById = useMemo(()=>new Map(categories.filter(category=>allowIncome||category.kind==="expense").map(category=>[category.id,category])),[categories,allowIncome]);
   const [query,setQuery] = useState("");
@@ -88,7 +91,7 @@ export function MobileStatement({expenses,incomes,allowIncome,type:requestedType
     <div className="statement-tools"><button type="button" onClick={onImport}><Icon name="report" size={15}/>Importar arquivo</button>{constrained && <button type="button" onClick={reset}>Limpar busca e filtros<Icon name="close" size={14}/></button>}</div>
     {filterCount>0 && <div className="finora-expense-active-filters" aria-label="Filtros ativos">{category!=="all" && <button type="button" aria-label="Remover filtro de categoria" onClick={()=>{setCategory("all");setPage(1);}}>{category==="uncategorized"?"Sem categoria":categories.find(item=>String(item.id)===category)?.name}<Icon name="close" size={13}/></button>}{payment!=="all" && <button type="button" aria-label="Remover filtro de pagamento" onClick={()=>{setPayment("all");setPage(1);}}>{paymentName(payment)}<Icon name="close" size={13}/></button>}</div>}
     <div className="finora-expense-period"><h2 id={monthId}>{monthLabel}</h2><button type="button" onClick={onOpenMonth} aria-haspopup="dialog">Alterar mês<Icon name="calendar" size={16}/></button></div>
-    <div className="finora-expense-results" role="status" aria-live="polite"><span>{filtered.length} movimentaç{filtered.length===1?"ão":"ões"}{constrained?" encontrada"+(filtered.length===1?"":"s"):" no mês"}</span><div className="statement-totals">{allowIncome && type!=="expense" && <strong>Receitas: {formatMoney(totals.income)}</strong>}{type!=="income" && <strong>Despesas: {formatMoney(totals.expense)}</strong>}</div></div>
+    <div className="finora-expense-results" role="status" aria-live="polite"><span>{filtered.length} movimentaç{filtered.length===1?"ão":"ões"}{constrained?" encontrada"+(filtered.length===1?"":"s"):" no mês"}</span><div className="statement-totals">{allowIncome && type!=="expense" && <strong>Receitas: {money(totals.income)}</strong>}{type!=="income" && <strong>Despesas: {money(totals.expense)}</strong>}</div></div>
     {visible.length ? <ul className="finora-expense-list" aria-labelledby={monthId}>{visible.map(row=>row.type==="expense"?<MobileExpenseCard key={`expense:${row.record.id}`} expense={row.record} category={categoryForMovement(categoryById,row.record.categoryId,"expense")} paymentName={paymentName} onEdit={onEditExpense} onDelete={onDeleteExpense}/>:<IncomeCard key={`income:${row.record.id}`} income={row.record} category={categoryForMovement(categoryById,row.record.categoryId,"income")} onEdit={onEditIncome} onDelete={onDeleteIncome} busy={deletingIncome}/>)}</ul> : <div className="finora-expenses-empty"><span><Icon name={constrained?"filter":"expenses"} size={28}/></span><h2>{constrained?"Nenhuma movimentação encontrada":"Nenhuma movimentação neste período"}</h2><p>{constrained?"Tente outra busca ou remova os filtros.":"Os lançamentos deste mês aparecerão aqui."}</p><button type="button" onClick={constrained?reset:onNewExpense}>{constrained?"Limpar busca e filtros":"Adicionar lançamento"}</button></div>}
     {pages>1 && <nav className="finora-expense-pagination" aria-label="Páginas do extrato"><button type="button" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Anterior</button><span>Página {currentPage} de {pages}</span><button type="button" disabled={currentPage===pages} onClick={()=>setPage(currentPage+1)}>Próxima</button></nav>}
     {filtersOpen && <DialogFrame titleId={filterId} title="Filtros" onClose={()=>setFiltersOpen(false)} className="finora-expense-filter-dialog" footer={<><button type="button" className="secondary" onClick={()=>{setDraftCategory("all");setDraftPayment("all");}}>Limpar filtros</button><button type="button" className="primary" onClick={()=>{setCategory(draftCategory);setPayment(draftPayment);setPage(1);setFiltersOpen(false);}}>Ver {draftCount} movimentaç{draftCount===1?"ão":"ões"}</button></>}>

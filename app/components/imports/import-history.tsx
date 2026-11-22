@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatDate, formatMoney } from "../../lib/finance-ui";
+import { formatDate } from "../../lib/finance-ui";
+import { usePrivateMoney } from "../mobile-value-privacy";
 import { EmptyState, useResponsiveConfirm } from "../ui";
 
 const HISTORY_PAGE_SIZE = 50;
@@ -10,6 +11,7 @@ type ImportBatch = { id: number; originalFilename: string; sourceType: string; m
 type ImportItem = { id: number; amountCents: number; description: string | null; occurredAt: string | null; category: string | null; paymentMethod: string | null; person: string | null };
 
 export function ImportHistory({ month, headers, refreshKey, onDeleted, paymentName }: { month: string; headers: Record<string, string>; refreshKey: number; onDeleted: () => void; paymentName: (key: string | null) => string }) {
+  const {money}=usePrivateMoney();
   const { confirmAction, confirmation } = useResponsiveConfirm();
   const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,13 +109,13 @@ export function ImportHistory({ month, headers, refreshKey, onDeleted, paymentNa
       return <article key={batch.id} className="import-batch">
         <div className="import-batch-summary">
           <div><b>{batch.originalFilename}</b><span>{batch.itemCount} itens · {batch.importedByName} · {new Date(batch.createdAt).toLocaleDateString("pt-BR")}</span></div>
-          <strong>{formatMoney(batch.totalCents)}</strong>
+          <strong>{money(batch.totalCents)}</strong>
           <div className="import-batch-actions"><button type="button" className="secondary" aria-expanded={openBatchId === batch.id} onClick={() => void toggleItems(batch)}>{openBatchId === batch.id ? "Ocultar itens" : "Ver itens"}</button><button type="button" className="secondary danger-text" disabled={deleting} onClick={() => void remove(batch)}>{deleting ? "Excluindo…" : "Excluir importação"}</button></div>
         </div>
         {openBatchId === batch.id && <div className="import-batch-items">
           <h4>Itens de {batch.originalFilename}</h4>
           {itemsLoading ? <p className="import-muted">Carregando itens…</p> : items.length ? <>
-            <div className="import-batch-items-list">{items.map(item => <div key={item.id}><span>{item.description || "Sem descrição"}</span><small>{item.occurredAt ? formatDate(item.occurredAt) : "Sem data"} · {item.category || "Sem categoria"} · <><span className="desktop-payment-key">{item.paymentMethod || "Não informado"}</span><span className="mobile-only">{paymentName(item.paymentMethod)}</span></> · {item.person || "Não informado"}</small><b>{formatMoney(item.amountCents)}</b></div>)}</div>
+            <div className="import-batch-items-list">{items.map(item => <div key={item.id}><span>{item.description || "Sem descrição"}</span><small>{item.occurredAt ? formatDate(item.occurredAt) : "Sem data"} · {item.category || "Sem categoria"} · <><span className="desktop-payment-key">{item.paymentMethod || "Não informado"}</span><span className="mobile-only">{paymentName(item.paymentMethod)}</span></> · {item.person || "Não informado"}</small><b>{money(item.amountCents)}</b></div>)}</div>
             {pageCount > 1 && <nav className="import-pagination" aria-label="Páginas dos itens importados"><button className="secondary" type="button" disabled={itemsPage === 1 || itemsLoading} onClick={() => void loadItems(batch, itemsPage - 1)}>Anterior</button><span>Página {itemsPage} de {pageCount}</span><button className="secondary" type="button" disabled={itemsPage === pageCount || itemsLoading} onClick={() => void loadItems(batch, itemsPage + 1)}>Próxima</button></nav>}
           </> : <p className="import-muted">Nenhum item encontrado.</p>}
         </div>}

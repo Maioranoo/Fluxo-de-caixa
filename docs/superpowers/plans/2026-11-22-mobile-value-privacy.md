@@ -1,0 +1,10 @@
+# Shared mobile value privacy
+
+Scope: feature/finora-mobile-ui; local synthetic D1 only; no schema/API/rule changes, other Phase 1 deliverables, commits or deployment.
+
+- [x] Write failing render tests for shared masking, spoken values, chart labels/attributes, existing report details, and unchanged default desktop/print consumers.
+- [x] Add session-memory provider with mobile/print media policy; reuse formatting hooks only on consultation surfaces. Eye control on summary, preserve amounts in forms and canonical data.
+- [x] Integrate summary, statement, reports and opt-in readonly mobile details. Export note states print/PDF contains real values; print uses the unchanged legacy report.
+- [x] Run build/tests/lint/types; read-only browser validation Aurora/Ipê (navigation, charts/AX, edit/create inputs, reveal, family/month, responsive desktop, PDF). Check original local business rows and independent review. Leave uncommitted.
+
+Validation: build + 173/173 tests passed; lint clean; focused TypeScript passed; whole-project comparison retained the same eight pre-existing diagnostics, none introduced. Read-only local Chromium checked Aurora/Ipê visible text, AX snapshots, aria/title/data-cents attributes, summary recents/cards/bars, statement, report legends/charts/read-only details, delete confirmation and existing statement list exposed during import. Creation/edit inputs stayed real. Desktop summary DOM/styles were identical after canonicalizing SSR-only comments/attribute ordering. Eye areas and 320–800px overflow passed visual checks. Printed legacy reports/PDF text retained real totals, with linked mobile export notice; masking resumed after print. Privacy persisted across screens, month and family changes, and reset on reload as session-memory policy. No browser writes, external requests or page errors. Original business rows unchanged; local integrity/FKs OK. Independent review's two consultation leaks were fixed and rechecked. No other Phase 1 implementation, API/schema/rule changes or commit/deploy.

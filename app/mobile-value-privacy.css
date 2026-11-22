@@ -1,0 +1,8 @@
+@media screen and (max-width: 800px) {
+  .finora-balance-card { position: relative; }
+  .finora-balance-card > h2 { padding-right: 36px; }
+  .finora-balance-card .financial-privacy-toggle { position: absolute; top: 8px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 12px; background: transparent; color: var(--paper); touch-action: manipulation; }
+  .financial-privacy-toggle:active { opacity: .75; }
+  .financial-privacy-toggle:focus-visible { outline: 2px solid var(--paper); outline-offset: 1px; }
+  .mobile-finance-report .privacy-export-note { margin: 0; padding: 12px 14px; border-radius: 12px; color: var(--ink); background: var(--green-soft); font-size: 13px; line-height: 18px; }
+}

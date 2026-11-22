@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "./icons";
+import { usePrivateMoney } from "./mobile-value-privacy";
 import { DialogFrame } from "./ui";
 import { CategoryIcon } from "./category-icon";
 import { formatDate, formatMoney, type Category, type Expense, type Payment } from "../lib/finance-ui";
@@ -35,14 +36,15 @@ export function MobileExpensesHeader() {
 }
 
 export function MobileExpenseCard({ expense, category, paymentName, onEdit, onDelete }: { expense: Expense; category?:Category; paymentName: Props["paymentName"]; onEdit: Props["onEdit"]; onDelete: Props["onDelete"] }) {
+  const {money,spokenMoney}=usePrivateMoney();
   const description = expense.description || "Sem descrição";
   return <li className="finora-expense-card" data-wide-value={formatMoney(expense.amountCents).length > 15 || undefined}>
-    <button type="button" className="finora-expense-select" onClick={() => onEdit(expense)} aria-label={`Editar gasto: ${description}, ${formatMoney(expense.amountCents)}`}>
+    <button type="button" className="finora-expense-select" onClick={() => onEdit(expense)} aria-label={`Editar gasto: ${description}, ${spokenMoney(expense.amountCents)}`}>
       <span className="finora-expense-symbol finora-category-symbol"><CategoryIcon category={category}/></span>
       <span className="finora-expense-copy"><strong>{description}</strong><span>{expense.category || "Sem categoria"} · {paymentName(expense.paymentMethod)}</span><small>{expense.person || "Integrante não informado"} · {expense.occurredAt ? formatDate(expense.occurredAt) : "Data não informada"}</small>
         {(expense.importBatchId || expense.installmentGroupId) && <span className="finora-expense-badges">{expense.importBatchId && <span>Importado</span>}{expense.installmentGroupId && <span>Parcelado</span>}</span>}
       </span>
-      <b className="finora-expense-value">− {formatMoney(expense.amountCents)}</b>
+      <b className="finora-expense-value">− {money(expense.amountCents)}</b>
     </button>
     <button type="button" className="finora-expense-delete" aria-label={`Excluir gasto: ${description}`} onClick={() => onDelete(expense.id)}><Icon name="trash" size={17}/></button>
   </li>;
