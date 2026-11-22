@@ -103,22 +103,22 @@ const subscribeMobile = (callback: () => void) => { const media = window.matchMe
 const mobileSnapshot = () => window.matchMedia("(max-width: 800px)").matches;
 
 /** Desktop retains its existing editor structure; mobile shares the accessible frame. */
-export function EditorFrame({ titleId, title, onClose, children, busy = false, error }: { titleId: string; title: string; onClose: () => void; children: (close: () => void) => ReactNode; busy?: boolean; error?: string }) {
+export function EditorFrame({ titleId, title, onClose, children, busy = false, error, financial = false }: { titleId: string; title: string; onClose: () => void; children: (close: () => void) => ReactNode; busy?: boolean; error?: string; financial?: boolean }) {
   const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, () => false);
   const close = () => { if (!busy) onClose(); };
   const body = (requestClose: () => void) => <>{error && <p className="delete-confirm-error" role="alert">{error}</p>}{children(requestClose)}</>;
-  if (mobile) return <DialogFrame titleId={titleId} title={title} onClose={onClose} protectChanges busy={busy}>{body}</DialogFrame>;
+  if (mobile) return <DialogFrame titleId={titleId} title={title} description={financial ? "Altere os dados e salve as mudanças." : undefined} className={financial ? "financial-editor-modal" : ""} onClose={onClose} protectChanges busy={busy}>{body}</DialogFrame>;
   return <div className="modal-backdrop" onClick={titleId === "member-edit-title" ? close : undefined}><section className={titleId === "member-edit-title" ? "edit-modal member-edit-modal" : "edit-modal"} role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={event => event.stopPropagation()}><h2 id={titleId}>{title}</h2>{body(close)}</section></div>;
 }
 
 /** Keeps desktop browser confirmations and uses the shared mobile dialog. */
 export function useResponsiveConfirm() {
-  const [pending, setPending] = useState<{ message: string; resolve: (value: boolean) => void } | null>(null);
-  const confirmAction = (message: string): Promise<boolean> => {
+  const [pending, setPending] = useState<{ message: string; financial: boolean; resolve: (value: boolean) => void } | null>(null);
+  const confirmAction = (message: string, financial = false): Promise<boolean> => {
     if (!mobileSnapshot()) return Promise.resolve(window.confirm(message));
-    return new Promise(resolve => setPending({ message, resolve }));
+    return new Promise(resolve => setPending({ message, financial, resolve }));
   };
   const finish = (value: boolean) => { pending?.resolve(value); setPending(null); };
-  const confirmation = pending && <DialogFrame titleId="action-confirm-title" title="Confirmar ação" description={pending.message} onClose={() => finish(false)} footer={<><button type="button" className="secondary" onClick={() => finish(false)}>Cancelar</button><button type="button" className="danger-button" onClick={() => finish(true)}>Confirmar</button></>}>{null}</DialogFrame>;
+  const confirmation = pending && <DialogFrame titleId="action-confirm-title" title="Confirmar ação" description={pending.message} className={pending.financial ? "financial-delete-confirm" : ""} onClose={() => finish(false)} footer={<><button type="button" className="secondary" onClick={() => finish(false)}>Cancelar</button><button type="button" className="danger-button" onClick={() => finish(true)}>Confirmar</button></>}>{null}</DialogFrame>;
   return { confirmAction, confirmation };
 }

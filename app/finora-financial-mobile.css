@@ -1,0 +1,105 @@
+.financial-form-header,
+.financial-create-cancel { display: none; }
+.financial-create-actions { display: contents; }
+
+@media screen and (max-width: 800px) {
+  .app-shell[data-financial-form] main { padding: 16px 24px calc(112px + env(safe-area-inset-bottom)); font-family: "Family Summary Inter", Inter, sans-serif; }
+  .app-shell[data-financial-form] .app-sidebar { padding: 20px 24px 0; }
+  .app-shell[data-financial-form] .brand { min-height: 28px; gap: 8px; }
+  .app-shell[data-financial-form] .brand > span { width: 28px; height: 28px; border-radius: 8px; }
+  .app-shell[data-financial-form] .brand > span svg { width: 28px; height: 28px; }
+  .app-shell[data-financial-form] .brand strong { font-size: 13px; }
+  .app-shell[data-financial-form] .brand small { font-size: 10px; margin-top: 2px; }
+  .app-shell[data-financial-form] .mobile-wallet-context { gap: 4px 12px; margin-bottom: 16px; font-size: 12px; line-height: 18px; }
+  .app-shell[data-financial-form] .mobile-wallet-context span { color: var(--muted); font-size: 11px; }
+  .app-shell[data-financial-form] main > .app-header { display: none; }
+  .financial-form-header { display: block; margin-bottom: 24px; }
+  .app-shell .financial-form-header h1 { margin: 0; font-size: 27px; line-height: 33px; font-weight: 700; letter-spacing: -.025em; }
+  .financial-form-header p { margin: 4px 0 24px; color: var(--muted); font-size: 13px; line-height: 18px; }
+  .financial-type-chips { display: flex; align-items: center; gap: 12px; }
+  .financial-type-chips > button,
+  .financial-type-chips > span { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 44px; padding: 5px 13px; border: 5px solid var(--canvas); border-left: 0; border-right: 0; border-radius: 999px; color: var(--ink); background: var(--paper); background-clip: padding-box; font-family: inherit; font-size: 12px; line-height: 20px; }
+  .financial-type-chips .active,
+  .financial-type-chips > span { color: var(--paper); background-color: #112c25; }
+  .app-shell .financial-form-surface { max-width: 480px; margin: 0 auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  .financial-form-surface form,
+  .financial-editor-modal form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .financial-form-surface form > label,
+  .financial-editor-modal form > label { display: grid; gap: 8px; min-width: 0; color: var(--muted); font-size: 12px; line-height: 18px; font-weight: 400; letter-spacing: .4px; text-transform: uppercase; }
+  .financial-form-surface .wide,
+  .financial-editor-modal .wide { grid-column: 1; }
+  .financial-form-surface input:not([type="checkbox"]),
+  .financial-editor-modal input:not([type="checkbox"]) { min-height: 52px; width: 100%; padding: 13px 14px; border: 1.5px solid transparent; border-radius: 12px; color: var(--ink); background: var(--paper); font: 400 16px/22px "Family Summary Inter", Inter, sans-serif; letter-spacing: normal; text-transform: none; box-shadow: none; scroll-margin-block: 100px; }
+  .financial-form-surface input::placeholder,
+  .financial-editor-modal input::placeholder { color: var(--muted); font-size: 14px; }
+  .financial-form-surface input:focus-visible,
+  .financial-editor-modal input:focus-visible { border-color: var(--green); outline: 0; box-shadow: none; }
+  .financial-form-surface input:user-invalid,
+  .financial-editor-modal input:user-invalid { border-color: var(--red); }
+  .financial-form-surface .field-help { color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+  .financial-money-field { display: flex; align-items: center; gap: 8px; min-height: 52px; padding-left: 14px; border: 1.5px solid transparent; border-radius: 12px; background: var(--paper); }
+  .financial-money-field > span { color: var(--muted); font-size: 14px; line-height: 20px; letter-spacing: normal; }
+  .financial-form-surface .financial-money-field > input,
+  .financial-editor-modal .financial-money-field > input { flex: 1; min-width: 0; min-height: 49px; padding: 12px 14px 12px 0; border: 0; background: transparent; }
+  .financial-money-field:focus-within,
+  .financial-date-field:focus-within { border-color: var(--green); }
+  .financial-money-field.has-error { border-color: var(--red); }
+  .financial-field-error { display: flex; align-items: flex-start; gap: 5px; color: var(--red); font-size: 12px; line-height: 18px; font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .financial-field-error svg { flex-shrink: 0; margin-top: 1px; }
+  .financial-select-field { position: relative; min-width: 0; }
+  .financial-select-field > .financial-native-select { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); opacity: 0; pointer-events: none; }
+  .financial-select-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 12px 14px; border: 1.5px solid transparent; border-radius: 12px; color: var(--ink); background: var(--paper); font: 400 14px/20px "Family Summary Inter", Inter, sans-serif; text-transform: none; letter-spacing: normal; text-align: left; }
+  .financial-select-trigger > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .financial-select-trigger > svg { flex-shrink: 0; color: var(--muted); }
+  .financial-select-trigger:focus-visible { border-color: var(--green); outline: 0; }
+  .financial-select-trigger.has-error { border-color: var(--red); }
+  .financial-date-field { display: flex; align-items: center; min-height: 52px; padding: 0 3px; border: 1.5px solid transparent; border-radius: 12px; background: var(--paper); }
+  .financial-date-field > button { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; color: #112c25; background: transparent; }
+  .financial-form-surface .financial-date-field > input,
+  .financial-editor-modal .financial-date-field > input { flex: 1; min-width: 0; width: 100%; min-height: 49px; padding: 8px 0; border: 0; background: transparent; text-align: center; }
+  .financial-date-field input::-webkit-date-and-time-value { text-align: center; }
+  .financial-today { justify-self: end; min-height: 44px; margin: -8px 0; padding: 0 4px; border: 0; color: var(--green); background: transparent; font-family: inherit; font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: normal; }
+  .financial-form-surface .select-with-add { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 8px; }
+  .financial-form-surface .add-inline { width: 44px; min-height: 52px; border: 0; border-radius: 12px; color: var(--green); background: var(--green-soft); }
+  .financial-form-surface .payment-popover { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: none; }
+  .financial-form-surface .payment-popover > b { font-size: 14px; line-height: 20px; color: var(--ink); }
+  .financial-form-surface .payment-popover .check-label { display: flex; gap: 8px; min-height: 44px; font-size: 14px; line-height: 20px; text-transform: none; letter-spacing: normal; }
+  .financial-form-surface .primary,
+  .financial-editor-modal .primary,
+  .financial-delete-confirm .primary { min-height: 49px; padding: 12px 16px; border: 0; border-radius: 13px; color: var(--paper); background: #112c25; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 700; }
+  .financial-form-surface .secondary,
+  .financial-editor-modal .secondary,
+  .financial-delete-confirm .secondary { min-height: 49px; padding: 12px 16px; border: 0; border-radius: 13px; color: #112c25; background: var(--paper); font-family: inherit; font-size: 14px; line-height: 20px; }
+  .financial-create-actions { display: grid; gap: 8px; padding-top: 8px; }
+  .financial-create-cancel { display: block; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 13px; color: var(--green); background: transparent; font-family: inherit; font-size: 14px; font-weight: 700; }
+  .app-shell:has(.financial-editor-modal) > .modal-backdrop:has(> .financial-editor-modal) { align-items: flex-start; padding: 0; }
+  .app-shell .financial-editor-modal { width: 100%; max-width: none; height: var(--financial-dialog-height,100dvh); max-height: var(--financial-dialog-height,100dvh); padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: var(--canvas); font-family: "Family Summary Inter", Inter, sans-serif; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 100px; }
+  .financial-editor-modal > .dialog-heading { align-items: flex-start; gap: 12px; margin-bottom: 24px; }
+  .financial-editor-modal > .dialog-heading h2 { font-size: 27px; line-height: 33px; letter-spacing: -.025em; }
+  .financial-editor-modal > .dialog-heading p { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 18px; }
+  .financial-editor-modal > .dialog-heading .icon-button { flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; color: var(--green); background: var(--paper); }
+  .financial-editor-modal .modal-actions { display: flex; flex-direction: column-reverse; gap: 8px; margin-top: 8px; }
+  .financial-editor-modal .modal-actions > button { flex: none; width: 100%; }
+  .financial-editor-modal .delete-confirm-error { padding: 12px 16px; border-radius: 12px; color: var(--red); background: var(--red-soft); font-size: 14px; line-height: 20px; }
+  .financial-delete-confirm { font-family: "Family Summary Inter", Inter, sans-serif; background: var(--canvas); }
+  .financial-delete-confirm .danger-button { min-height: 49px; padding: 12px 16px; border: 0; border-radius: 13px; color: var(--paper); background: var(--red); font-size: 14px; }
+  .financial-delete-confirm .dialog-heading h2 { font-size: 22px; line-height: 28px; }
+  .financial-delete-confirm .dialog-heading p { color: var(--muted); font-size: 13px; line-height: 19px; }
+  .financial-delete-confirm .modal-actions { gap: 8px; }
+  .app-shell[data-financial-form] .notice { margin: 0 0 16px; border: 0; border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 20px; }
+  .app-shell[data-financial-form] .notice.error { color: var(--red); background: var(--red-soft); }
+  .financial-selection-backdrop { position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-end; justify-content: center; background: rgba(17,44,37,.45); font-family: "Family Summary Inter", Inter, sans-serif; }
+  .financial-selection-sheet { width: 100%; max-width: 480px; max-height: 70dvh; padding: 24px 24px calc(32px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; color: var(--ink); background: var(--canvas); overflow-y: auto; overscroll-behavior: contain; animation: financial-sheet-fade 160ms ease-out; }
+  .financial-selection-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .financial-selection-sheet h2 { margin: 0; font-size: 18px; line-height: 24px; letter-spacing: -.02em; }
+  .financial-selection-sheet > header button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; color: var(--muted); background: transparent; }
+  .financial-selection-sheet [role="listbox"] { display: grid; gap: 8px; }
+  .financial-selection-sheet [role="option"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px 16px; border: 0; border-radius: 12px; color: var(--ink); background: var(--paper); font-family: inherit; font-size: 14px; line-height: 20px; text-align: left; }
+  .financial-selection-sheet [role="option"] > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .financial-selection-sheet [aria-selected="true"] { font-weight: 700; }
+  .financial-selection-sheet [aria-selected="true"] svg { color: var(--green); }
+  .financial-selection-sheet button:active,
+  .financial-select-trigger:active,
+  .financial-create-actions button:active { opacity: .8; }
+  @keyframes financial-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+}
