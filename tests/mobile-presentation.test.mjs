@@ -50,10 +50,12 @@ test("mobile menu exposes existing destinations according to income/admin permis
   assert.doesNotMatch(admin, /Entradas/);
 });
 
-test("launch is an action rather than a current page in the mobile navigation", () => {
+test("mobile navigation identifies the transaction form as its active destination", () => {
   const html = renderToStaticMarkup(createElement(MobileNavigation, { items: mobileNavigationItems, tab: "lancar", onNavigate() {} }));
   assert.equal((html.match(/<button/g) ?? []).length, 4);
-  assert.doesNotMatch(html, /aria-current="page"/);
+  assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+  assert.match(html, /aria-current="page"[^>]*><svg[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(html, /main-action/);
 });
 
 
