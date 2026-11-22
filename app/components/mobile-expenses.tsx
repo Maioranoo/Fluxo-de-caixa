@@ -50,9 +50,9 @@ export function MobileExpenseCard({ expense, category, paymentName, onEdit, onDe
   </li>;
 }
 
-export function FilterChoices({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function FilterChoices({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string; category?:Category }[]; onChange: (value: string) => void }) {
   const id = useId();
-  return <fieldset className="finora-expense-filter-group"><legend>{title}</legend><div>{options.map(option => <label key={option.value}><input className="sr-only" type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)}/><span>{option.label}</span></label>)}</div></fieldset>;
+  return <fieldset className="finora-expense-filter-group"><legend>{title}</legend><div>{options.map(option => <label key={option.value}><input className="sr-only" type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)}/><span>{option.category&&String(option.category.id)===option.value?<><CategoryIcon category={option.category} size={24}/><span>{option.label}</span></>:option.label}</span></label>)}</div></fieldset>;
 }
 
 export function MobileExpenses({ expenses, monthLabel, categories, payments, category, payment, paymentName, onCategoryChange, onPaymentChange, onOpenMonth, onImport, onNewExpense, onEdit, onDelete }: Props) {
@@ -90,7 +90,7 @@ export function MobileExpenses({ expenses, monthLabel, categories, payments, cat
     {pages > 1 && <nav className="finora-expense-pagination" aria-label="Páginas dos gastos mobile"><button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Anterior</button><span>Página {currentPage} de {pages}</span><button type="button" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Próxima</button></nav>}
     {filtersOpen && <DialogFrame titleId={filterTitle} title="Filtros" onClose={() => setFiltersOpen(false)} className="finora-expense-filter-dialog" footer={<><button type="button" className="secondary" onClick={() => { setDraftCategory("all"); setDraftPayment("all"); }}>Limpar filtros</button><button type="button" className="primary" onClick={() => { onCategoryChange(draftCategory); onPaymentChange(draftPayment); setPage(1); setFiltersOpen(false); }}>Ver {draftCount} gasto{draftCount === 1 ? "" : "s"}</button></>}>
       <p className="finora-expense-filter-help">Escolha como quer consultar os gastos deste mês.</p>
-      <FilterChoices title="Categoria" value={draftCategory} options={[{ value: "all", label: "Todas" }, ...categories.map(item => ({ value: String(item.id), label: item.name }))]} onChange={setDraftCategory}/>
+      <FilterChoices title="Categoria" value={draftCategory} options={[{ value: "all", label: "Todas" }, ...categories.map(item => ({ value: String(item.id), label: item.name, category:item }))]} onChange={setDraftCategory}/>
       <FilterChoices title="Forma de pagamento" value={draftPayment} options={[{ value: "all", label: "Todos" }, ...payments.map(item => ({ value: item.key, label: item.name }))]} onChange={setDraftPayment}/>
     </DialogFrame>}
   </section>;

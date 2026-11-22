@@ -1,0 +1,20 @@
+@media screen and (max-width:800px) {
+  .financial-select-trigger > .category-badge,
+  .financial-selection-sheet [role="option"] > .category-badge {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    border-radius:9px;
+  }
+  .financial-select-trigger > .category-badge > svg,
+  .financial-selection-sheet [role="option"] > .category-badge > svg {
+    width:20px;
+    height:20px;
+    color:inherit;
+  }
+  .finora-expense-filter-group label:has(.category-badge) { max-width:100%; }
+  .finora-expense-filter-group label > span:has(.category-badge) { display:flex; align-items:center; gap:8px; }
+  .finora-expense-filter-group label > span > .category-badge { flex:0 0 auto; border-radius:8px; }
+  .finora-expense-filter-group label > span > span:last-child { min-width:0; }
+}

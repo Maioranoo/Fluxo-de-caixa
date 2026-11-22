@@ -1,9 +1,10 @@
 "use client";
 
-import { Children, isValidElement, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { Children, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
-import { formatMoney } from "../lib/finance-ui";
+import { formatMoney, type Category, type CategoryKind } from "../lib/finance-ui";
+import { CategoryIcon, categoryForMovement } from "./category-icon";
 import { isValidDateInput, parseMoneyInput } from "../lib/validation";
 
 const subscribeMobile = (notify: () => void) => {
@@ -57,6 +58,14 @@ export function FinancialMoneyInput(props: InputHTMLAttributes<HTMLInputElement>
 }
 
 type Option = { value: string; text: string; disabled: boolean };
+type CategorySelectOptions = {categories: readonly Category[]; kind: CategoryKind};
+
+/** Only numeric category IDs are decorated; special options remain unchanged. */
+export function FinancialCategoryOptionIcon({value,categoryOptions,categoryById}: {value:string;categoryOptions?:CategorySelectOptions;categoryById?:ReadonlyMap<number,Category>}) {
+  if(!categoryOptions||!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))return null;
+  const catalog=categoryById??new Map(categoryOptions.categories.map(category=>[category.id,category]));
+  return <CategoryIcon category={categoryForMovement(catalog,Number(value),categoryOptions.kind)} size={28}/>;
+}
 function optionText(node: ReactNode): string {
   return Children.toArray(node).map(item => isValidElement<{ children?: ReactNode }>(item) ? optionText(item.props.children) : String(item)).join("");
 }
@@ -64,7 +73,7 @@ function optionsFrom(children: ReactNode): Option[] {
   return Children.toArray(children).flatMap(child => isValidElement<{value?: string | number; children?: ReactNode; disabled?: boolean}>(child) && child.type === "option" ? [{ value: String(child.props.value ?? optionText(child.props.children)), text: optionText(child.props.children), disabled: Boolean(child.props.disabled) }] : []);
 }
 
-function FinancialSelectionSheet({ label, options, value, host, onChoose, onClose }: { label: string; options: Option[]; value: string; host: HTMLElement; onChoose: (value: string) => void; onClose: () => void }) {
+function FinancialSelectionSheet({ label, options, value, host, onChoose, onClose, categoryOptions, categoryById }: { label: string; options: Option[]; value: string; host: HTMLElement; onChoose: (value: string) => void; onClose: () => void; categoryOptions?:CategorySelectOptions; categoryById:ReadonlyMap<number,Category> }) {
   const sheetRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -101,12 +110,12 @@ function FinancialSelectionSheet({ label, options, value, host, onChoose, onClos
   return createPortal(<div ref={backdropRef} className="financial-selection-backdrop" onMouseDown={event => { event.stopPropagation(); if (event.target === event.currentTarget) onClose(); }} onClick={event => event.stopPropagation()}>
     <section ref={sheetRef} className="financial-selection-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header><h2 id={titleId}>{label}</h2><button type="button" aria-label={`Fechar seleção de ${label}`} onClick={onClose}><Icon name="close" size={24}/></button></header>
-      <div role="listbox" aria-label={label}>{options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} disabled={option.disabled} onClick={() => onChoose(option.value)}><span>{option.text}</span>{option.value === value && <Icon name="check"/>}</button>)}</div>
+      <div role="listbox" aria-label={label}>{options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} disabled={option.disabled} onClick={() => onChoose(option.value)}><FinancialCategoryOptionIcon value={option.value} categoryOptions={categoryOptions} categoryById={categoryById}/><span>{option.text}</span>{option.value === value && <Icon name="check"/>}</button>)}</div>
     </section>
   </div>, host);
 }
 
-export function FinancialSelect({ label, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {label: string}) {
+export function FinancialSelect({ label, categoryOptions, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {label: string; categoryOptions?:CategorySelectOptions}) {
   const mobile = useFinancialMobile();
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -117,10 +126,11 @@ export function FinancialSelect({ label, ...props }: SelectHTMLAttributes<HTMLSe
   const options = optionsFrom(props.children);
   const close = useCallback(() => { setHost(null); requestAnimationFrame(() => trigger.current?.focus()); }, [setHost]);
   const selected = options.find(option => option.value === String(props.value ?? ""));
+  const categoryById=useMemo(()=>new Map(categoryOptions?.categories.map(category=>[category.id,category])),[categoryOptions?.categories]);
   if (!mobile) return <select {...props}/>;
-  return <><div className="financial-select-field"><select {...props} ref={native} className="financial-native-select" tabIndex={-1} aria-hidden="true" onInvalid={event => { event.preventDefault(); setError(event.currentTarget.validationMessage); trigger.current?.focus(); props.onInvalid?.(event); }}/><button ref={trigger} type="button" className={`financial-select-trigger${error ? " has-error" : ""}`} disabled={props.disabled} aria-label={`${label}: ${selected?.text ?? "Selecionar"}`} aria-haspopup="dialog" aria-expanded={open} aria-describedby={error ? errorId : undefined} onClick={event => { event.preventDefault(); (document.activeElement as HTMLElement)?.blur(); setHost(native.current?.closest<HTMLElement>("[role='dialog']") ?? document.body); }}><span>{selected?.text ?? "Selecionar"}</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></button></div>
+  return <><div className="financial-select-field"><select {...props} ref={native} className="financial-native-select" tabIndex={-1} aria-hidden="true" onInvalid={event => { event.preventDefault(); setError(event.currentTarget.validationMessage); trigger.current?.focus(); props.onInvalid?.(event); }}/><button ref={trigger} type="button" className={`financial-select-trigger${error ? " has-error" : ""}`} disabled={props.disabled} aria-label={`${label}: ${selected?.text ?? "Selecionar"}`} aria-haspopup="dialog" aria-expanded={open} aria-describedby={error ? errorId : undefined} onClick={event => { event.preventDefault(); (document.activeElement as HTMLElement)?.blur(); setHost(native.current?.closest<HTMLElement>("[role='dialog']") ?? document.body); }}>{selected && <FinancialCategoryOptionIcon value={selected.value} categoryOptions={categoryOptions} categoryById={categoryById}/>}<span>{selected?.text ?? "Selecionar"}</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></button></div>
     {error && <small className="financial-field-error" id={errorId} role="alert">{error}</small>}
-    {host && <FinancialSelectionSheet label={label} options={options} value={String(props.value ?? "")} host={host} onClose={close} onChoose={value => { if (props.disabled || !native.current) return; setError(""); changeNativeValue(native.current, value); close(); }}/>}</>;
+    {host && <FinancialSelectionSheet categoryOptions={categoryOptions} categoryById={categoryById} label={label} options={options} value={String(props.value ?? "")} host={host} onClose={close} onChoose={value => { if (props.disabled || !native.current) return; setError(""); changeNativeValue(native.current, value); close(); }}/>}</>;
 }
 
 export function FinancialDateInput(props: InputHTMLAttributes<HTMLInputElement>) {
