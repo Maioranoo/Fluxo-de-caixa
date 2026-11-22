@@ -6,6 +6,7 @@ import "./finora-expenses-mobile.css";
 import "./finora-financial-mobile.css";
 import "./finora-more-mobile.css";
 import "./finora-statement-mobile.css";
+import "./finora-categories-mobile.css";
 
 const siteUrl = "https://painel-financas.maioranoo.chatgpt.site";
 const title = "Finanças da Família | Controle financeiro familiar";
