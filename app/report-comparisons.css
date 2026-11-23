@@ -1,0 +1,25 @@
+.report-comparison-card{min-width:0;padding:20px;background:var(--paper);border:1px solid var(--line);border-radius:20px}
+.report-comparison-card h2{margin:0 0 8px;font-size:16px;line-height:23px;overflow-wrap:anywhere}
+.report-comparison-card .report-comparison-caption,.report-comparison-card>p{color:var(--muted);font-size:12px;line-height:18px;margin:0 0 14px}
+.report-comparison-card dl{display:grid;gap:16px;margin:0}
+.report-comparison-row{display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,3fr);gap:10px;align-items:baseline}
+.report-comparison-row dt{color:var(--muted);font-size:13px}
+.report-comparison-row dd{min-width:0;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.report-comparison-value{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:4px 6px;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.report-comparison-value svg{align-self:center;flex-shrink:0}
+.report-comparison-value strong{font-weight:650}
+.report-comparison-row small{display:block;margin-top:3px;font-size:11px;line-height:17px}
+.report-comparison-row.favorable{color:var(--green)}
+.report-comparison-row.unfavorable{color:var(--red)}
+.report-comparison-row.neutral{color:var(--muted)}
+.report-comparison-card .report-comparison-note{margin:14px 0 0}
+.report-desktop-overview>.report-comparison-card{grid-column:1/-1}
+@media screen and (max-width:800px){
+  .report-comparison-card{padding:16px;border:0}
+  .report-comparison-row{grid-template-columns:minmax(60px,1fr) minmax(0,3fr);gap:8px}
+}
+@media screen and (max-width:359px){
+  .report-comparison-row{grid-template-columns:minmax(0,1fr);gap:5px}
+  .report-comparison-row dd{text-align:left}
+  .report-comparison-value{justify-content:flex-start}
+}

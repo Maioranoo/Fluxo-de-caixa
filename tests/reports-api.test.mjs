@@ -8,6 +8,7 @@ import {drizzle} from 'drizzle-orm/sqlite-proxy';
 import * as schema from '../db/schema.ts';
 import * as period from '../app/lib/report-period.ts';
 import * as aggregation from '../app/lib/server/reports-aggregation.ts';
+import * as comparison from '../app/lib/server/report-comparison.ts';
 import * as validation from '../app/lib/validation.ts';
 import {AccessError} from '../app/lib/server/http-security.ts';
 import {resolveTrustedIdentity} from '../app/lib/server/trusted-identity.ts';
@@ -24,7 +25,7 @@ async function fixture(run){
  db.batch=async statements=>{const result=[];for(const statement of statements)result.push(await statement);return result;};
  const logger={debug(){},warn(){}};
  const tenancy=load('../db/tenancy.ts',{'server-only':{},'cloudflare:workers':{env:{NODE_ENV:'production',SITE_HOST:'fixture.example.test',ADMIN_EMAIL:'admin@example.test',INITIAL_HOUSEHOLD_MEMBERS:'Founder|founder@example.test'}},'.':{getDb:()=>db},'./schema':schema,'../app/lib/validation':validation,'../app/lib/server/http-security.ts':{AccessError},'../app/lib/server/trusted-identity.ts':{resolveTrustedIdentity},'../app/lib/server/observability/config.ts':{getObservabilityConfig:()=>({slowAuthMs:Infinity})},'../app/lib/server/observability/logger.ts':{createLogger:()=>logger},'../app/lib/server/observability/request-context.ts':{createRequestContext:()=>({})}});
- const data=load('../app/lib/server/reports-data.ts',{'server-only':{},'../../../db':{getDb:()=>db},'../../../db/tenancy':tenancy,'../../../db/schema':schema,'../report-period.ts':period,'./reports-aggregation.ts':aggregation});
+ const data=load('../app/lib/server/reports-data.ts',{'server-only':{},'../../../db':{getDb:()=>db},'../../../db/tenancy':tenancy,'../../../db/schema':schema,'../report-period.ts':period,'./reports-aggregation.ts':aggregation,'./report-comparison.ts':comparison});
  const route=load('../app/api/reports/route.ts',{'../../../db/tenancy':tenancy,'../../lib/report-period.ts':period,'../../lib/server/reports-aggregation.ts':aggregation,'../../lib/server/reports-data.ts':data});
  const request=(query='month=2026-11&months=3',email='admin@example.test',family='1')=>new Request('https://fixture.example.test/api/reports?'+query,{headers:{...(email?{'oai-authenticated-user-email':email}:{}),'x-household-id':family}});
  try{await run({sqlite,route,request,queries});}finally{sqlite.close();}
@@ -48,3 +49,18 @@ test('erros internos não vazam detalhes e precisão insegura retorna 422 sem ca
   const response=await route.GET(new Request('http://localhost/api/reports'));assert.equal(response.status,status);assert.equal(response.headers.get('cache-control'),'private, no-store');if(status===500)assert.equal(JSON.stringify(await response.json()).includes('SQL secret'),false);
  }
 });
+
+test('compare=previous é aditivo, respeita competência importada e não altera o contrato anterior',async()=>fixture(async({route,request,sqlite})=>{
+ const before=sqlite.prepare('select total_changes() n').get().n;
+ const old=await(await route.GET(request('month=2026-11&months=1'))).json();assert.equal(Object.hasOwn(old,'comparison'),false);
+ const response=await route.GET(request('month=2026-11&months=1&compare=previous'));assert.equal(response.status,200);const body=await response.json();const {comparison,...unchanged}=body;assert.deepEqual(unchanged,old);assert.deepEqual(comparison.period,{startMonth:'2026-10',endMonth:'2026-10',months:1});assert.equal(comparison.previousTotals.expensesCents,303);assert.equal(comparison.previousTotals.balanceCents,-303);assert.equal(comparison.changes.expenses.differenceCents,303);assert.equal(comparison.changes.expenses.percentageBasisPoints,'10000');assert.equal(comparison.changes.expenses.outcome,'unfavorable');assert.equal(comparison.changes.income.percentageBasisPoints,null);assert.equal(comparison.changes.balance.differenceCents,1697);
+ const january=await(await route.GET(request('month=2026-01&compare=previous'))).json();assert.equal(january.comparison.previousTotals.expensesCents,999);assert.equal(january.comparison.changes.expenses.differenceCents,-999);
+ for(const months of [3,12]){const annual=await(await route.GET(request(`month=2026-11&months=${months}&compare=previous`))).json();assert.equal(annual.comparison.period.months,months);assert.equal(annual.comparison.previousTotals.expensesCents,0);assert.equal(annual.comparison.changes.expenses.percentageBasisPoints,null);assert.equal(annual.series.length,months);}
+ assert.equal(sqlite.prepare('select total_changes() n').get().n,before);
+}));
+test('comparação preserva isolamento/allowIncome, limites e rejeita parâmetros ambíguos',async()=>fixture(async({route,request})=>{
+ const ipe=await(await route.GET(request('month=2026-11&compare=previous','ipe@example.test','2'))).json();assert.deepEqual(Object.keys(ipe.comparison.changes),['expenses']);assert.equal(JSON.stringify(ipe).includes('income'),false);assert.equal(JSON.stringify(ipe).includes('balance'),false);
+ const boundary=await(await route.GET(request('month=2000-01&compare=previous'))).json();assert.deepEqual(boundary.comparison,{status:'unavailable',reason:'period_before_supported_range'});assert.equal(boundary.totals.expensesCents,0);
+ for(const query of ['month=2026-11&compare=','month=2026-11&compare=last-year','month=2026-11&compare=previous&compare=previous','month=2026-11&compare=previous&family=2'])assert.equal((await route.GET(request(query))).status,400);
+ assert.equal((await route.GET(request('month=2026-11&compare=previous','member@example.test','2'))).status,403);
+}));

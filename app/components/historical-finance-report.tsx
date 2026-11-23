@@ -12,6 +12,7 @@ import type {ReportsPayload} from "../lib/reports";
 import type {ReportCategoryTarget} from "../lib/report-statement-navigation";
 import type {Category,Expense,Income} from "../lib/finance-ui";
 import {readReports} from "../lib/reports-client";
+import {ReportComparisonCard} from "./report-comparison-card";
 
 type Props={householdId:string;allowIncome:boolean;month:string;monthLabel:string;months:ReportMonthCount;onMonthsChange:(months:ReportMonthCount)=>void;onReadiness:(key:string|null,revision:unknown)=>void;expenses:Expense[];incomes:Income[];categories:Category[];revision:unknown;paymentName:(key:string|null)=>string;onOpenCategory:(target:ReportCategoryTarget)=>void;children:ReactNode};
 type Result={key:string;revision:unknown;report?:ReportsPayload;error?:string};
@@ -28,7 +29,7 @@ export function HistoricalFinanceReport(props:Props) {
   useEffect(()=>{
     if(!requestedPeriod)return;
     const controller=new AbortController();let active=true;
-    readReports({householdId,month,months,allowIncome},controller.signal)
+    readReports({householdId,month,months,allowIncome,comparePrevious:true},controller.signal)
       .then(report=>{if(active)setResult({key,revision,report});})
       .catch(error=>{if(active&&!controller.signal.aborted)setResult({key,revision,error:error instanceof Error?error.message:"Não foi possível consultar os relatórios."});});
     return()=>{active=false;controller.abort();};
@@ -76,5 +77,5 @@ function DesktopReportOverview({report}:{report:ReportsPayload}) {
   const {money}=usePrivateMoney(),[selected,setSelected]=useState<string|null>(null);
   const slices=useMemo(()=>reportSlicesFromAggregates(report),[report]);
   const allowIncome=report.household.allowIncome;
-  return <section className="report-desktop-overview no-print" aria-label="Visão consolidada do relatório"><div className="report-mobile-card"><h2>{allowIncome?"Receitas x despesas":"Despesas do período"}</h2><p className="report-consolidated-note">{report.period.months>1?"Totais consolidados":"Totais do mês"} · {reportRangeLabel(report.period)}</p><dl className="report-chart-legend">{allowIncome&&"incomeCents" in report.totals&&<div><dt><i className="income"/>Receitas</dt><dd className="report-positive">+ {money(report.totals.incomeCents)}</dd></div>}<div><dt><i className="expense"/>Despesas</dt><dd className="report-negative">− {money(report.totals.expensesCents)}</dd></div>{allowIncome&&"balanceCents" in report.totals&&<div><dt>Saldo {report.period.months>1?"do período":"do mês"}</dt><dd>{money(report.totals.balanceCents)}</dd></div>}</dl><HistoricalMonthBars report={report}/>{report.totals.expenseCount===0&&(!allowIncome||!("incomeCount" in report.totals)||report.totals.incomeCount===0)&&<p role="status">Nenhuma movimentação neste período.</p>}</div><MobileReportDistribution slices={slices} total={report.totals.expensesCents} selected={selected} onSelect={setSelected} selectionOnly onOpenCategory={target=>setSelected(target.categoryId===null?"uncategorized":`expense:${target.categoryId}`)}/></section>;
+  return <section className="report-desktop-overview no-print" aria-label="Visão consolidada do relatório"><div className="report-mobile-card"><h2>{allowIncome?"Receitas x despesas":"Despesas do período"}</h2><p className="report-consolidated-note">{report.period.months>1?"Totais consolidados":"Totais do mês"} · {reportRangeLabel(report.period)}</p><dl className="report-chart-legend">{allowIncome&&"incomeCents" in report.totals&&<div><dt><i className="income"/>Receitas</dt><dd className="report-positive">+ {money(report.totals.incomeCents)}</dd></div>}<div><dt><i className="expense"/>Despesas</dt><dd className="report-negative">− {money(report.totals.expensesCents)}</dd></div>{allowIncome&&"balanceCents" in report.totals&&<div><dt>Saldo {report.period.months>1?"do período":"do mês"}</dt><dd>{money(report.totals.balanceCents)}</dd></div>}</dl><HistoricalMonthBars report={report}/>{report.totals.expenseCount===0&&(!allowIncome||!("incomeCount" in report.totals)||report.totals.incomeCount===0)&&<p role="status">Nenhuma movimentação neste período.</p>}</div><MobileReportDistribution slices={slices} total={report.totals.expensesCents} selected={selected} onSelect={setSelected} selectionOnly onOpenCategory={target=>setSelected(target.categoryId===null?"uncategorized":`expense:${target.categoryId}`)}/><ReportComparisonCard comparison={report.comparison} allowIncome={allowIncome}/></section>;
 }
