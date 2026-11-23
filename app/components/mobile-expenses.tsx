@@ -35,11 +35,11 @@ export function MobileExpensesHeader() {
   return <header className="finora-expenses-header"><h1>Gastos</h1><p>Acompanhe cada saída da família</p></header>;
 }
 
-export function MobileExpenseCard({ expense, category, paymentName, onEdit, onDelete }: { expense: Expense; category?:Category; paymentName: Props["paymentName"]; onEdit: Props["onEdit"]; onDelete: Props["onDelete"] }) {
+export function MobileExpenseCard({ expense, category, paymentName, onEdit, onDelete, onView }: { expense: Expense; category?:Category; paymentName: Props["paymentName"]; onEdit: Props["onEdit"]; onDelete: Props["onDelete"]; onView?:Props["onEdit"] }) {
   const {money,spokenMoney}=usePrivateMoney();
   const description = expense.description || "Sem descrição";
   return <li className="finora-expense-card" data-wide-value={formatMoney(expense.amountCents).length > 15 || undefined}>
-    <button type="button" className="finora-expense-select" onClick={() => onEdit(expense)} aria-label={`Editar gasto: ${description}, ${spokenMoney(expense.amountCents)}`}>
+    <button type="button" className="finora-expense-select" disabled={onView ? expense.id <= 0 : undefined} onClick={() => (onView ?? onEdit)(expense)} aria-label={`${onView ? "Ver detalhes do gasto" : "Editar gasto"}: ${description}, ${spokenMoney(expense.amountCents)}`}>
       <span className="finora-expense-symbol finora-category-symbol"><CategoryIcon category={category}/></span>
       <span className="finora-expense-copy"><strong>{description}</strong><span>{expense.category || "Sem categoria"} · {paymentName(expense.paymentMethod)}</span><small>{expense.person || "Integrante não informado"} · {expense.occurredAt ? formatDate(expense.occurredAt) : "Data não informada"}</small>
         {(expense.importBatchId || expense.installmentGroupId) && <span className="finora-expense-badges">{expense.importBatchId && <span>Importado</span>}{expense.installmentGroupId && <span>Parcelado</span>}</span>}

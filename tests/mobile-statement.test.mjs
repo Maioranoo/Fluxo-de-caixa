@@ -28,7 +28,7 @@ test('cartões distinguem sinais, ações, parcelas/importação e famílias sem
  const {createElement}=require('react'),{renderToStaticMarkup}=require('react-dom/server');
  const props={expenses,incomes,allowIncome:true,type:'all',monthLabel:'Novembro de 2026',categories:[],payments:[],paymentName:()=> 'Pix',onTypeChange(){},onOpenMonth(){},onImport(){},onNewExpense(){},onEditExpense(){},onDeleteExpense(){},onEditIncome(){},onDeleteIncome(){}};
  const html=renderToStaticMarkup(createElement(MobileStatement,props));
- for(const text of ['Todas','Despesas','Receitas','Editar entrada: Salário','Excluir entrada: Salário','Editar gasto: Compra','Parcelado','Importado','+ R$','− R$'])assert.ok(html.includes(text),text);
+ for(const text of ['Todas','Despesas','Receitas','Ver detalhes da entrada: Salário','Excluir entrada: Salário','Ver detalhes do gasto: Compra','Parcelado','Importado','+ R$','− R$'])assert.ok(html.includes(text),text);
  const only=renderToStaticMarkup(createElement(MobileStatement,{...props,allowIncome:false,type:'income'}));
  assert.doesNotMatch(only,/Receitas|Salário|Editar entrada|Excluir entrada/);
 });

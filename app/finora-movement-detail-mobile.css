@@ -1,0 +1,31 @@
+.statement-list-surface { display:contents; }
+.mobile-movement-detail { display:none; }
+
+@media screen and (max-width:800px) {
+  .statement-list-surface[hidden] { display:none; }
+  .app-shell[data-expenses-view] main:has(.mobile-movement-detail) > .finora-expenses-header { display:none; }
+  .app-shell .mobile-movement-detail { display:grid; gap:16px; min-width:0; font-family:"Family Summary Inter",Inter,sans-serif; }
+  .app-shell .movement-detail-back { display:flex; align-items:center; gap:4px; min-height:44px; margin-left:-6px; padding:0 6px; border:0; background:transparent; color:var(--green); font:700 14px/20px "Family Summary Inter",Inter,sans-serif; }
+  .app-shell .mobile-movement-detail header h1 { margin:16px 0 4px; font-size:28px; line-height:34px; letter-spacing:-.025em; }
+  .app-shell .mobile-movement-detail header h1:focus { outline:none; }
+  .app-shell .mobile-movement-detail header p { margin:0 0 4px; font-size:13px; line-height:20px; color:var(--muted); }
+  .app-shell .movement-detail-summary { display:grid; justify-items:center; gap:8px; min-width:0; margin:0; padding:24px 16px; border:0; border-radius:18px; background:var(--paper); box-shadow:none; text-align:center; }
+  .app-shell .movement-detail-summary .category-badge { border-radius:16px; }
+  .app-shell .movement-detail-summary h2 { max-width:100%; margin:0; font-size:16px; line-height:24px; font-weight:700; overflow-wrap:anywhere; }
+  .app-shell .movement-detail-summary > strong { max-width:100%; font-size:26px; line-height:34px; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:var(--red); }
+  .app-shell .movement-detail-summary.income > strong { color:var(--green); }
+  .app-shell .movement-detail-type { padding:3px 12px; border-radius:999px; font-size:12px; line-height:18px; color:var(--muted); background:var(--canvas); }
+  .app-shell .movement-detail-information, .app-shell .movement-detail-origin { display:grid; gap:12px; min-width:0; margin:0; padding:16px; border:0; border-radius:18px; background:var(--paper); }
+  .app-shell .movement-detail-origin dl { display:grid; gap:12px; margin:0; }
+  .app-shell .movement-detail-information > div, .app-shell .movement-detail-origin dl > div { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; min-width:0; }
+  .app-shell .movement-detail-information dt, .app-shell .movement-detail-origin dt { flex:0 1 42%; font-size:12px; line-height:20px; color:var(--muted); overflow-wrap:anywhere; }
+  .app-shell .movement-detail-information dd, .app-shell .movement-detail-origin dd { flex:1; min-width:0; margin:0; font-size:14px; line-height:20px; color:var(--ink); text-align:right; overflow-wrap:anywhere; }
+  .app-shell .movement-detail-origin h2 { margin:0; font-size:16px; line-height:24px; }
+  .app-shell .movement-detail-origin p { margin:0; color:var(--muted); font-size:12px; line-height:18px; }
+  .app-shell .movement-detail-actions { display:grid; gap:12px; margin-top:8px; }
+  .app-shell .movement-detail-actions button { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:49px; padding:12px 16px; border:0; border-radius:13px; font:700 14px/20px "Family Summary Inter",Inter,sans-serif; white-space:normal; }
+  .app-shell .movement-detail-edit { color:var(--paper); background:#112c25; }
+  .app-shell .movement-detail-delete { color:var(--paper); background:var(--red); }
+  .app-shell .mobile-movement-detail button:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+  .app-shell .mobile-movement-detail button:disabled { opacity:.5; cursor:not-allowed; }
+}
