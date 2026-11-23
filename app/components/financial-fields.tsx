@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { formatMoney, type Category, type CategoryKind } from "../lib/finance-ui";
 import { CategoryIcon, categoryForMovement } from "./category-icon";
 import { isValidDateInput, parseMoneyInput } from "../lib/validation";
+import {useMobileBackDismiss} from "./mobile-history";
 
 const subscribeMobile = (notify: () => void) => {
   const media = window.matchMedia("(max-width: 800px)");
@@ -74,6 +75,7 @@ function optionsFrom(children: ReactNode): Option[] {
 }
 
 function FinancialSelectionSheet({ label, options, value, host, onChoose, onClose, categoryOptions, categoryById }: { label: string; options: Option[]; value: string; host: HTMLElement; onChoose: (value: string) => void; onClose: () => void; categoryOptions?:CategorySelectOptions; categoryById:ReadonlyMap<number,Category> }) {
+  useMobileBackDismiss(onClose);
   const sheetRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const titleId = useId();

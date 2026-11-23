@@ -3,6 +3,7 @@
 import {Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type FormHTMLAttributes, type ReactNode, type ReactElement, type ChangeEvent, type InvalidEvent} from "react";
 import {Icon} from "./icons";
 import {FinancialDateInput, FinancialMoneyInput, FinancialSelect} from "./financial-fields";
+import {useMobileNavigationGuard} from "./mobile-history";
 
 const subscribe=(notify:()=>void)=>{const media=window.matchMedia("(max-width: 800px)");media.addEventListener("change",notify);return()=>media.removeEventListener("change",notify);};
 const mobileSnapshot=()=>window.matchMedia("(max-width: 800px)").matches;
@@ -114,6 +115,8 @@ export function MobileFeedbackFields({children,feedback=null,busy=false}:{childr
   return <div ref={root} className="mobile-feedback-scope" aria-busy={busy||undefined}>{decorate(children)}{busy&&<p className="mobile-operation-feedback" role="status"><span className="mobile-feedback-spinner" aria-hidden="true"/>Operação em andamento. Aguarde a confirmação.</p>}</div>;
 }
 
-export function FeedbackForm({feedback,children,...props}:FormHTMLAttributes<HTMLFormElement>&{feedback?:Feedback}) {
-  return <form {...props}><MobileFeedbackFields feedback={feedback} busy={props["aria-busy"]===true}>{children}</MobileFeedbackFields></form>;
+export function FeedbackForm({feedback,children,onNavigationDiscard,...props}:FormHTMLAttributes<HTMLFormElement>&{feedback?:Feedback;onNavigationDiscard?:()=>void}) {
+  const [dirty,setDirty]=useState(false);
+  useMobileNavigationGuard({dirty,busy:props["aria-busy"]===true,discard:()=>{setDirty(false);onNavigationDiscard?.();}});
+  return <form {...props} onChangeCapture={event=>{if(mobileSnapshot())setDirty(true);props.onChangeCapture?.(event);}}><MobileFeedbackFields feedback={feedback} busy={props["aria-busy"]===true}>{children}</MobileFeedbackFields></form>;
 }

@@ -5,6 +5,7 @@ import {MobileMovementDetail,statementMovementForId,type StatementSelection} fro
 import { Icon } from "./icons";
 import { usePrivateMoney } from "./mobile-value-privacy";
 import { DialogFrame } from "./ui";
+import {useMobileHistory,useMobileViewState} from "./mobile-history";
 import { FilterChoices, MobileExpenseCard } from "./mobile-expenses";
 import { CategoryIcon, categoryForMovement } from "./category-icon";
 import { formatDate, type Category, type Expense, type Income, type Payment } from "../lib/finance-ui";
@@ -12,6 +13,8 @@ import { formatDate, type Category, type Expense, type Income, type Payment } fr
 export type StatementType = "all" | "expense" | "income";
 type Movement = { type: "expense"; record: Expense } | { type: "income"; record: Income };
 type Filters = { type: StatementType; query: string; category: string; payment: string };
+export type StatementContext={query:string;category:string;payment:string;page:number;selection:StatementSelection|null;filtersOpen?:boolean};
+export const initialStatementContext=(category="all"):StatementContext=>({query:"",category,payment:"all",page:1,selection:null,filtersOpen:false});
 type Props = {
   expenses: Expense[]; incomes: Income[]; allowIncome: boolean; type: StatementType;
   monthLabel: string; categories: Category[]; payments: Payment[];
@@ -44,7 +47,7 @@ export function MobileStatementLoading() {
 
 function IncomeCard({income,category,onView,onDelete,busy}: {income: Income; category?:Category; onView: Props["onEditIncome"]; onDelete: Props["onDeleteIncome"]; busy?: boolean}) {
   const {money,spokenMoney}=usePrivateMoney();
-  return <li className="finora-expense-card finora-income-card" data-wide-value={money(income.amountCents).length > 15 || undefined}>
+  return <li className="finora-expense-card finora-income-card" data-mobile-movement-id={income.id} data-mobile-movement-kind="income" data-wide-value={money(income.amountCents).length > 15 || undefined}>
     <button type="button" className="finora-expense-select" disabled={income.id <= 0} onClick={() => onView(income)} aria-label={`Ver detalhes da entrada: ${income.description}, ${spokenMoney(income.amountCents)}`}>
       <span className="finora-expense-symbol finora-category-symbol"><CategoryIcon category={category}/></span>
       <span className="finora-expense-copy"><strong>{income.description}</strong><span>{income.category || "Sem categoria"}</span><small>{income.person} · {formatDate(income.occurredAt)}</small></span>
@@ -57,20 +60,24 @@ export function MobileStatement({expenses,incomes,allowIncome,type:requestedType
   const {money}=usePrivateMoney();
   const type = allowIncome ? requestedType : "expense";
   const categoryById = useMemo(()=>new Map(categories.filter(category=>allowIncome||category.kind==="expense").map(category=>[category.id,category])),[categories,allowIncome]);
-  const [query,setQuery] = useState("");
-  const [category,setCategory] = useState(initialCategory??"all");
-  const [payment,setPayment] = useState("all");
-  const [page,setPage] = useState(1);
-  const [filtersOpen,setFiltersOpen] = useState(false);
-  const [draftCategory,setDraftCategory] = useState("all");
-  const [draftPayment,setDraftPayment] = useState("all");
+  const history=useMobileHistory();
+  const [context,setContext]=useMobileViewState<StatementContext>("statement",initialStatementContext(initialCategory));
+  const {query,category,payment,page,selection}=context;
+  const setQuery=(query:string)=>setContext(current=>({...current,query}));
+  const setCategory=(category:string)=>setContext(current=>({...current,category}));
+  const setPayment=(payment:string)=>setContext(current=>({...current,payment}));
+  const setPage=(value:number|((page:number)=>number))=>setContext(current=>({...current,page:typeof value==="function"?value(current.page):value}));
+  const setSelection=useCallback((selection:StatementSelection|null)=>{if(history?.active){const current=history.readView<StatementContext>("statement")??initialStatementContext(initialCategory);history.replaceView("statement",{...current,selection});}else setContext(current=>({...current,selection}));},[history,initialCategory,setContext]);
+  const filtersOpen=Boolean(context.filtersOpen);
+  const setFiltersOpen=useCallback((open:boolean)=>{if(history?.active){const current=history.readView<StatementContext>("statement")??initialStatementContext(initialCategory);if(open)history.pushView("statement",{...current,filtersOpen:true});else history.closeView("statement",{...current,filtersOpen:false});}else setContext(current=>({...current,filtersOpen:open}));},[history,initialCategory,setContext]);
+  const [draftCategory,setDraftCategory] = useState(category);
+  const [draftPayment,setDraftPayment] = useState(payment);
   const statementRef=useRef<HTMLElement>(null);
-  const [selection,setSelection]=useState<StatementSelection|null>(null);
   const returnPosition=useRef<{top:number;trigger:HTMLElement|null}>({top:0,trigger:null});
   const movement=statementMovementForId(expenses,incomes,selection,allowIncome);
   // Adjust a selection removed by the existing edit/delete flow before painting.
-  if(selection&&!movement)setSelection(null);
-  const closeDetails=useCallback(()=>setSelection(null),[]);
+  useEffect(()=>{if(selection&&!movement){const frame=requestAnimationFrame(()=>setSelection(null));return()=>cancelAnimationFrame(frame);}},[selection,movement,setSelection]);
+  const closeDetails=useCallback(()=>{if(history?.active){const current=history.readView<StatementContext>("statement")??initialStatementContext(initialCategory);history.backView("statement",{...current,selection:null});}else setSelection(null);},[history,initialCategory,setSelection]);
   const wasDetailVisible=useRef(false);
   const hasMovement=Boolean(movement);
   useEffect(()=>{
@@ -86,17 +93,17 @@ export function MobileStatement({expenses,incomes,allowIncome,type:requestedType
   },[hasMovement]);
   const openDetails=(next:StatementSelection)=>{
     returnPosition.current={top:window.scrollY,trigger:document.activeElement instanceof HTMLElement?document.activeElement:null};
-    setSelection(next);
+    if(history?.active)history.pushView("statement",{...context,selection:next});else setSelection(next);
   };
   useEffect(()=>{
     if(initialCategory!==undefined&&window.matchMedia("(max-width: 800px)").matches)statementRef.current?.focus({preventScroll:true});
   },[initialCategory]);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 800px)");
-    const close = () => { if (!media.matches) {setFiltersOpen(false);closeDetails();} };
+    const close = () => { if (!media.matches&&!history?.active) {setFiltersOpen(false);closeDetails();} };
     media.addEventListener("change",close);
     return () => media.removeEventListener("change",close);
-  },[closeDetails]);
+  },[closeDetails,setFiltersOpen,history]);
   const filterId = useId(), monthId = useId();
   const choices = categories.filter(item => (allowIncome || item.kind === "expense") && (type === "all" || item.kind === type));
   const filtered = useMemo(() => selectMobileStatement(expenses,incomes,allowIncome,{type,query,category,payment}),[expenses,incomes,allowIncome,type,query,category,payment]);

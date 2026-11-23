@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
+import {useMobileBackDismiss,useMobileNavigationGuard} from "./mobile-history";
 
 /** Adds keyboard containment to legacy editors only on the mobile surface. */
 export function useMobileEditorFocus(titleId: string | null) {
@@ -75,6 +76,7 @@ export function DialogFrame({ titleId, title, description, onClose, children, cl
   const previousFocus = useRef<HTMLElement | null>(null);
   const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  useMobileNavigationGuard({dirty:protectChanges&&dirty,busy:blocked,discard:()=>setDirty(false)});
   const continueRef = useRef<HTMLButtonElement>(null);
   const requestClose = () => {
     if (blocked) return;
@@ -82,6 +84,8 @@ export function DialogFrame({ titleId, title, description, onClose, children, cl
     else onClose();
   };
   const requestRef = useRef(requestClose);
+  const ownedHistory=["mobile-more-title","mobile-launch-title","month-modal-title","expense-edit-title","income-edit-title","member-edit-title","expense-delete-title","category-delete-title","mobile-navigation-leave-title"].includes(titleId)||className.includes("finora-expense-filter-dialog");
+  useMobileBackDismiss(()=>requestRef.current(),!ownedHistory);
   useEffect(() => { requestRef.current = requestClose; });
   useEffect(() => { if (confirmDiscard) continueRef.current?.focus(); }, [confirmDiscard]);
   useEffect(() => {
@@ -90,6 +94,7 @@ export function DialogFrame({ titleId, title, description, onClose, children, cl
     const focusable = dialog?.querySelector<HTMLElement>("input, select, button, [href], [tabindex]:not([tabindex='-1'])");
     focusable?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
+      if(window.matchMedia("(max-width: 800px)").matches&&dialog&&!dialog.contains(document.activeElement))return;
       if (event.key === "Escape") { event.preventDefault(); requestRef.current(); }
       if (event.key !== "Tab" || !dialog) return;
       const items = [...dialog.querySelectorAll<HTMLElement>("input, select, button, [href], [tabindex]:not([tabindex='-1'])")].filter(item => !item.hasAttribute("disabled") && item.getClientRects().length > 0);

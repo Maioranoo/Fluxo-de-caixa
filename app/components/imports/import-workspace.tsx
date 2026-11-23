@@ -1,6 +1,7 @@
 "use client";
 
 import { MobileFeedbackFields } from "../mobile-feedback";
+import {useMobileNavigationGuard} from "../mobile-history";
 
 import { FinancialSelect, FinancialMoneyInput, FinancialDateInput } from "../financial-fields";
 
@@ -34,6 +35,7 @@ export function ImportWorkspace({ month, data, householdId, onImported, onClose 
   const [editing, setEditing] = useState<PreviewImportRow | null>(null), [editingAmount, setEditingAmount] = useState(""), [bulkCategory, setBulkCategory] = useState(""), [bulkPayment, setBulkPayment] = useState(""), [bulkPerson, setBulkPerson] = useState("");
   const [historyKey, setHistoryKey] = useState(0);
   const committing = useRef(false);
+  useMobileNavigationGuard({dirty:Boolean(file&&step!=="complete"),busy,discard:reset});
   const headers = useMemo(() => ({ "Content-Type": "application/json", ...(householdId ? { "x-household-id": householdId } : {}) }), [householdId]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const visibleRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
