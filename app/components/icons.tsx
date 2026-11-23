@@ -1,8 +1,9 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter";
+export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter" | "alert";
 
 const paths: Record<IconName, React.ReactNode> = {
+  alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></>,
   home: <><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   expenses: <><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 15 3 3m0-3-3 3"/></>,

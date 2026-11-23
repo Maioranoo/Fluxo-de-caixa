@@ -8,6 +8,7 @@ import type {Category,CategoryKind,Payment} from "../lib/finance-ui";
 import {CategoryBadge,categoryIconForeground} from "./category-icon";
 import {Icon} from "./icons";
 import {DialogFrame} from "./ui";
+import {FeedbackForm} from "./mobile-feedback";
 
 export type CatalogDraft = ({type:"category";kind:CategoryKind;iconKey:CategoryAppearance["iconKey"];colorKey:CategoryAppearance["colorKey"]}|{type:"payment";isCard:boolean}) & {id?:number;name:string};
 export type CatalogWrite = (entry:CatalogDraft,method:"POST"|"PATCH"|"DELETE")=>Promise<string|null>;
@@ -49,9 +50,9 @@ export function CatalogEditor({entry,allowIncome,onClose,onWrite}:{entry:Catalog
   return <DialogFrame titleId={titleId} title={title} description={phase==="form"?(editing?entry.name:category?"Organize seus lançamentos":"Forma de pagamento"):phase==="delete"?"Esta ação não pode ser desfeita.":"Suas alterações ainda não foram salvas."} onClose={close} busy={busy} className="category-editor-dialog">
     <CatalogDialogSupport titleId={titleId}/>
     {error&&<p className="category-editor-error" role="alert">{error}</p>}
-    {phase==="discard"?<div className="category-editor-actions"><button className="primary" type="button" onClick={()=>setPhase("form")}>Continuar editando</button><button className="secondary" type="button" onClick={onClose}>Descartar alterações</button></div>:phase==="delete"?<div className="category-delete-content"><strong>{entry.name}</strong><p>{category?"Categorias com lançamentos vinculados não podem ser excluídas.":"Métodos com gastos vinculados não podem ser excluídos."} Nenhum lançamento será apagado por esta ação.</p><div className="category-editor-actions"><button className="danger-button" type="button" disabled={busy} onClick={()=>void mutate("DELETE",entry)}>{busy?"Excluindo…":category?"Excluir categoria":"Excluir método"}</button><button className="secondary" type="button" disabled={busy} onClick={()=>{setPhase("form");setError("");}}>Cancelar</button></div></div>:<form className="category-editor-form" aria-busy={busy} onSubmit={event=>{event.preventDefault();const name=category?normalizeCategoryName(draft.name):normalizePaymentName(draft.name);if(!name){setError("Informe um nome com letras e até 60 caracteres.");return;}void mutate(editing?"PATCH":"POST",{...draft,name});}}>
+    {phase==="discard"?<div className="category-editor-actions"><button className="primary" type="button" onClick={()=>setPhase("form")}>Continuar editando</button><button className="secondary" type="button" onClick={onClose}>Descartar alterações</button></div>:phase==="delete"?<div className="category-delete-content"><strong>{entry.name}</strong><p>{category?"Categorias com lançamentos vinculados não podem ser excluídas.":"Métodos com gastos vinculados não podem ser excluídos."} Nenhum lançamento será apagado por esta ação.</p><div className="category-editor-actions"><button className="danger-button" type="button" disabled={busy} onClick={()=>void mutate("DELETE",entry)}>{busy?"Excluindo…":category?"Excluir categoria":"Excluir método"}</button><button className="secondary" type="button" disabled={busy} onClick={()=>{setPhase("form");setError("");}}>Cancelar</button></div></div>:<FeedbackForm feedback={error?{message:error,tone:"error"}:null} className="category-editor-form" aria-busy={busy} onSubmit={event=>{event.preventDefault();const name=category?normalizeCategoryName(draft.name):normalizePaymentName(draft.name);if(!name){setError("Informe um nome com letras e até 60 caracteres.");return;}void mutate(editing?"PATCH":"POST",{...draft,name});}}>
       <fieldset className="category-editor-fields" disabled={busy}>
-        <label>Nome<input type="text" name="name" value={draft.name} maxLength={MAX_CATEGORY_LENGTH} required autoComplete="off" placeholder={category?"Ex.: Pets":"Ex.: Cartão da família"} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
+        <label>Nome<input type="text" name="name" value={draft.name} maxLength={MAX_CATEGORY_LENGTH} required autoComplete="off" placeholder={category?"Ex.: Pets":"Ex.: Cartão da família"} onChange={event=>{setError("");setDraft({...draft,name:event.target.value});}}/></label>
         {draft.type==="category"?<>
           {allowIncome&&<label>Uso<select value={draft.kind} onChange={event=>setDraft({...draft,kind:event.target.value as CategoryKind})}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>}
           <section className="category-preview" aria-label="Prévia da categoria"><CategoryBadge appearance={draft} size={60}/><div><strong>{draft.name.trim()||"Nova categoria"}</strong><small>{draft.kind==="income"?"Receita":"Despesa"} · {!draft.iconKey&&!draft.colorKey?"Padrão":"Personalizada"}</small></div></section>
@@ -61,7 +62,7 @@ export function CatalogEditor({entry,allowIncome,onClose,onWrite}:{entry:Catalog
         </>:<label className="category-payment-checkbox"><input type="checkbox" checked={draft.isCard} onChange={event=>setDraft({...draft,isCard:event.target.checked})}/><span>Permite parcelamento</span></label>}
       </fieldset>
       <div className="category-editor-actions"><button type="submit" className="primary" disabled={busy}>{busy?"Salvando…":editing?"Salvar alterações":"Criar"}</button><button type="button" className="secondary" disabled={busy} onClick={close}>Cancelar</button>{editing&&<button type="button" className="category-delete-action" disabled={busy} onClick={()=>{setPhase("delete");setError("");}}><Icon name="trash" size={18}/>{category?"Excluir categoria":"Excluir método"}</button>}</div>
-    </form>}
+    </FeedbackForm>}
   </DialogFrame>;
 }
 

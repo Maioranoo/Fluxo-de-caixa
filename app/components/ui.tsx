@@ -57,22 +57,27 @@ export function IconButton({ icon, label, tone = "neutral", ...props }: { icon: 
   return <button type="button" className={`icon-button ${tone === "danger" ? "delete-icon" : "edit-icon"}`} aria-label={label} title={label} {...props}><Icon name={icon}/></button>;
 }
 
+const subscribeNotice=(notify:()=>void)=>{const media=window.matchMedia("(max-width: 800px)");media.addEventListener("change",notify);return()=>media.removeEventListener("change",notify);};
 export function StatusNotice({ message, tone = "success", onClose }: { message: string; tone?: "success" | "error" | "info"; onClose: () => void }) {
-  return <div className={`notice ${tone}`} role={tone === "error" ? "alert" : "status"}><Icon name={tone === "success" ? "check" : "retry"}/><span>{message}</span><IconButton icon="close" label="Fechar mensagem" onClick={onClose}/></div>;
+  const mobile=useSyncExternalStore(subscribeNotice,()=>window.matchMedia("(max-width: 800px)").matches,()=>false);
+  const pending=mobile&&tone==="info"&&/^(salvando|criando|apagando|excluindo|atualizando)/i.test(message);
+  return <div className={`notice ${tone}`} role={tone === "error" ? "alert" : "status"}>{pending?<span className="mobile-feedback-spinner" aria-hidden="true"/>:<Icon name={tone === "success" ? "check" : mobile&&tone==="error"?"alert":"retry"}/>}<span>{message}</span><IconButton icon="close" label="Fechar mensagem" onClick={onClose}/></div>;
 }
 
 export function LoadingSkeleton() {
   return <div className="skeleton-layout" role="status" aria-label="Carregando seus dados"><div className="skeleton-card large"/><div className="skeleton-card"/><div className="skeleton-card"/><div className="skeleton-panel"/><div className="skeleton-panel"/></div>;
 }
 
-export function DialogFrame({ titleId, title, description, onClose, children, className = "", footer, protectChanges = false, busy = false }: { titleId: string; title: string; description?: string; onClose: () => void; children: ReactNode | ((close: () => void) => ReactNode); className?: string; footer?: ReactNode | ((close: () => void) => ReactNode); protectChanges?: boolean; busy?: boolean }) {
+export function DialogFrame({ titleId, title, description, onClose, children, className = "", footer, protectChanges = false, busy = false, mobileBusy = false }: { titleId: string; title: string; description?: string; onClose: () => void; children: ReactNode | ((close: () => void) => ReactNode); className?: string; footer?: ReactNode | ((close: () => void) => ReactNode); protectChanges?: boolean; busy?: boolean; mobileBusy?:boolean }) {
+  const mobile=useSyncExternalStore(subscribeNotice,()=>window.matchMedia("(max-width: 800px)").matches,()=>false);
+  const blocked=busy||(mobile&&mobileBusy);
   const dialogRef = useRef<HTMLElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const continueRef = useRef<HTMLButtonElement>(null);
   const requestClose = () => {
-    if (busy) return;
+    if (blocked) return;
     if (protectChanges && dirty && window.matchMedia("(max-width: 800px)").matches) setConfirmDiscard(true);
     else onClose();
   };
@@ -96,7 +101,7 @@ export function DialogFrame({ titleId, title, description, onClose, children, cl
     document.addEventListener("keydown", onKeyDown);
     return () => { document.removeEventListener("keydown", onKeyDown); previousFocus.current?.focus(); };
   }, []);
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} className={`edit-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? `${titleId}-description` : undefined} onChangeCapture={() => setDirty(true)}><div className="dialog-heading"><div><h2 id={titleId}>{title}</h2>{description && <p id={`${titleId}-description`}>{description}</p>}</div><IconButton icon="close" label="Fechar" disabled={busy} onClick={requestClose}/></div><div hidden={confirmDiscard}>{typeof children === "function" ? children(requestClose) : children}{footer && <div className="modal-actions">{typeof footer === "function" ? footer(requestClose) : footer}</div>}</div>{confirmDiscard && <div role="group" aria-label="Alterações não salvas"><p>Descartar as alterações não salvas?</p><div className="modal-actions"><button ref={continueRef} type="button" className="secondary" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("input, select")?.focus()); }}>Continuar editando</button><button type="button" className="danger-button" onClick={onClose}>Descartar alterações</button></div></div>}</section></div>;
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} className={`edit-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? `${titleId}-description` : undefined} onChangeCapture={() => setDirty(true)}><div className="dialog-heading"><div><h2 id={titleId}>{title}</h2>{description && <p id={`${titleId}-description`}>{description}</p>}</div><IconButton icon="close" label="Fechar" disabled={blocked} onClick={requestClose}/></div><div hidden={confirmDiscard}>{typeof children === "function" ? children(requestClose) : children}{footer && <div className="modal-actions">{typeof footer === "function" ? footer(requestClose) : footer}</div>}</div>{confirmDiscard && <div role="group" aria-label="Alterações não salvas"><p>Descartar as alterações não salvas?</p><div className="modal-actions"><button ref={continueRef} type="button" className="secondary" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("input, select")?.focus()); }}>Continuar editando</button><button type="button" className="danger-button" onClick={onClose}>Descartar alterações</button></div></div>}</section></div>;
 }
 
 const subscribeMobile = (callback: () => void) => { const media = window.matchMedia("(max-width: 800px)"); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); };

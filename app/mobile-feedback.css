@@ -1,0 +1,26 @@
+/* Feedback only: approved controls keep their dimensions and the desktop is untouched. */
+@media (max-width:800px){
+  .mobile-feedback-scope{display:contents}
+  .financial-form-surface form>.mobile-feedback-scope>label,.financial-editor-modal form>.mobile-feedback-scope>label{display:grid;gap:8px;min-width:0;color:var(--muted);font-size:12px;line-height:18px;font-weight:400;letter-spacing:.4px;text-transform:uppercase}
+  .mobile-feedback-control{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%;font-size:inherit;text-transform:none;letter-spacing:normal}
+  .mobile-field-feedback{display:flex;align-items:flex-start;gap:6px;color:var(--danger,#a9453b);font-size:12px!important;font-weight:500;line-height:1.45;text-transform:none;letter-spacing:normal;overflow-wrap:anywhere}
+  .mobile-field-feedback svg{flex:none;margin-top:1px}
+  .mobile-feedback-scope :is(input,select,textarea,button):focus-visible{outline:2px solid var(--green,#176a52);outline-offset:3px}
+  .mobile-feedback-scope [aria-invalid="true"],.mobile-feedback-scope button[data-invalid="true"],.mobile-feedback-scope .financial-money-field:has([aria-invalid="true"]),.mobile-feedback-scope .financial-date-field:has([aria-invalid="true"]){border-color:var(--danger,#a9453b)!important;box-shadow:inset 0 0 0 1px var(--danger,#a9453b)}
+  .select-with-add>.mobile-feedback-control{flex:1;min-width:0}
+  .mobile-feedback-scope .financial-money-field>input[aria-invalid="true"],.mobile-feedback-scope .financial-date-field>input[aria-invalid="true"]{border:0!important;box-shadow:none}
+  .mobile-feedback-scope :is(.financial-money-field,.financial-date-field):focus-within{outline:2px solid var(--green);outline-offset:3px}
+  .mobile-feedback-scope :is(.financial-money-field,.financial-date-field)>input:focus-visible{outline:0}
+  .mobile-feedback-scope :is(input,select,textarea,button):disabled{opacity:.58;cursor:default}
+  .mobile-feedback-scope .financial-field-error:has(+.mobile-field-feedback){display:none}
+  .mobile-operation-feedback{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--muted,#68766f);font-size:13px;line-height:1.5;text-transform:none}
+  .mobile-feedback-spinner{width:16px;height:16px;border:2px solid var(--line,#d9e1dc);border-top-color:var(--green,#176a52);border-radius:50%;flex:none;animation:mobile-feedback-spin .8s linear infinite}
+  .notice,.category-editor-error,.import-editor-error,.delete-confirm-error{border-radius:12px;line-height:1.5;overflow-wrap:anywhere}
+  .notice{align-items:flex-start;gap:10px;padding:14px 16px;font-size:14px}
+  .notice>svg{flex:none;margin-top:2px}
+  .notice .icon-button{flex:none;min-width:44px;min-height:44px;margin:-10px -10px -10px auto}
+  .notice.success{color:var(--green,#176a52)}
+  .notice.error{color:var(--danger,#a9453b)}
+  @keyframes mobile-feedback-spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.mobile-feedback-spinner{animation:none}}
+}
