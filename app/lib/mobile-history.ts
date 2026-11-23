@@ -49,7 +49,7 @@ export class MobileHistoryStore {
     if(!await this.permitted())return;
     this.capture();this.intent=true;this.intentViews=views;action();
   }
-  capture(){if(this.current&&!this.restoring)this.current.position=this.browser.capture();}
+  capture(){if(this.current&&!this.restoring&&!this.intent&&this.ready)this.current.position=this.browser.capture();}
   observe(route:MobileRoute){
     if(!this.current)return;
     if(route.family!==this.current.route.family||route.allowIncome!==this.current.route.allowIncome){this.reset(route);return;}

@@ -18,6 +18,7 @@ import "./finora-movement-detail-mobile.css";
 import "./mobile-feedback.css";
 import "./mobile-navigation-history.css";
 import "./report-chart-polish-mobile.css";
+import "./historical-reports.css";
 
 const siteUrl = "https://painel-financas.maioranoo.chatgpt.site";
 const title = "Finanças da Família | Controle financeiro familiar";
