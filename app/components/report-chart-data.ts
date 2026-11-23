@@ -20,7 +20,7 @@ export function reportCategorySlices(expenses:Expense[],categories:Category[]):R
   }).sort((a,b)=>b.total-a.total);
 }
 
-export function donutSegments(slices:ReportCategorySlice[]) {
+export function donutSegments<T extends {ratio:number}>(slices:readonly T[]) {
   let start=0;
   return slices.filter(slice=>slice.ratio>0).map(slice=>{const sweep=slice.ratio*360,segment={...slice,start,sweep};start+=sweep;return segment;});
 }
