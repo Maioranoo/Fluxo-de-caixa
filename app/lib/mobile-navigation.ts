@@ -15,5 +15,5 @@ export function mobileLaunchTarget(allowIncome: boolean) {
 export function mobileActiveDestination(tab: string) {
   if (tab === "entradas") return "gastos";
   if (tab === "novo" || tab === "nova-entrada") return "lancar";
-  return ["categorias", "relatorio", "admin"].includes(tab) ? "mais" : tab;
+  return ["categorias", "relatorio", "admin", "metas"].includes(tab) ? "mais" : tab;
 }

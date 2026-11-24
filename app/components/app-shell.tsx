@@ -34,6 +34,7 @@ export function MobileMoreOptions(props: MobileMoreMenuProps) {
     {allowIncome && <button type="button" onClick={() => onNavigate("entradas")}><Icon name="income"/><span>Entradas</span></button>}
     <button type="button" onClick={() => onNavigate("categorias")}><Icon name="categories"/><span>Categorias</span></button>
     <button type="button" onClick={() => onNavigate("relatorio")}><Icon name="report"/><span>Relatório</span></button>
+    <button type="button" onClick={() => onNavigate("metas")}><Icon name="wallet"/><span>Metas e Limites</span></button>
     {isAdmin && <>
       <button type="button" onClick={() => onNavigate("admin")}><Icon name="settings"/><span>Painel administrativo</span></button>
       {households.length > 0 && <label>Selecionar carteira<select value={selectedHousehold} onChange={event => onHouseholdChange(event.target.value)}>{households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}</select></label>}

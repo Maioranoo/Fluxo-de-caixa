@@ -22,6 +22,7 @@ import { MobileCategories, MobileCategoriesLoading, type CatalogDraft } from "./
 import { BrandMark } from "./brand-mark";
 import { MobileAdministration, MobileAdministrationLoading, AdministrationEditorSupport } from "./mobile-administration";
 import { AdminBackup } from "./admin-backup";
+import { BudgetWorkspace } from "./budget-workspace";
 import { ExpenseTable, IncomeTable } from "./transactions";
 import { DialogFrame, Empty, IconButton, LoadingSkeleton, Panel, StatusNotice, useMobileEditorFocus, EditorFrame, useResponsiveConfirm } from "./ui";
 import { mobileActiveDestination, mobileLaunchTarget, mobileNavigationItems } from "../lib/mobile-navigation";
@@ -678,7 +679,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
   const monthLabelRaw = new Date(`${month}-02T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const monthLabel = monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1);
   const incomeAvailable = loadedQuery === queryKey && !queryError && !isPending("setHouseholdIncome") && Boolean(data.household?.allowIncome);
-  const navigationItems: NavigationItem[] = [{id:"resumo",icon:"home",label:"Resumo"},...(incomeAvailable ? [{id:"lancar",icon:"plus" as const,label:"Lançar"}] : [{id:"novo",icon:"plus" as const,label:"Novo gasto"}]),{id:"gastos",icon:"expenses",label:"Gastos"},...(incomeAvailable ? [{id:"entradas",icon:"income" as const,label:"Entradas"}] : []),{id:"categorias",icon:"categories",label:"Categorias"},{id:"relatorio",icon:"report",label:"Relatório"}];
+  const navigationItems: NavigationItem[] = [{id:"resumo",icon:"home",label:"Resumo"},...(incomeAvailable ? [{id:"lancar",icon:"plus" as const,label:"Lançar"}] : [{id:"novo",icon:"plus" as const,label:"Novo gasto"}]),{id:"gastos",icon:"expenses",label:"Gastos"},...(incomeAvailable ? [{id:"entradas",icon:"income" as const,label:"Entradas"}] : []),{id:"categorias",icon:"categories",label:"Categorias"},{id:"relatorio",icon:"report",label:"Relatório"},{id:"metas",icon:"wallet",label:"Metas e Limites"}];
   const mobilePrimaryItems = mobileNavigationItems;
   const navigateMobile=(action:()=>void,views?:Record<string,unknown>)=>{if(mobileHistory?.active)void mobileHistory.navigate(action,views);else action();};
   const commitTab = (id:string) => { if ((id === "entradas" || id === "nova-entrada") && !incomeAvailable) return; if(id !== "gastos"){setReportStatementLink(null);if(mobileHistory?.active)setShowImport(false);} setMobileMenu(null); setTab(id); window.scrollTo({ top: 0, behavior: mobileHistory?.active?"instant":"smooth" }); };
@@ -718,7 +719,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
   const sidebarActiveTab = incomeAvailable ? tab === "novo" || tab === "nova-entrada" ? "lancar" : tab === "categorias" || tab === "relatorio" ? "mais" : tab : tab;
   const mobileActiveTab = mobileActiveDestination(tab);
 
-  return <div className="app-shell" data-admin-view={tab === "admin" && data.isAdmin ? "true" : undefined} data-summary-view={tab === "resumo" ? "true" : undefined} data-expenses-view={(tab === "gastos" && !showImport) || (tab === "entradas" && incomeAvailable) ? "true" : undefined} data-financial-form={tab === "novo" || tab === "nova-entrada" ? "true" : undefined} data-categories-view={tab === "categorias" ? "true" : undefined}>
+  return <div className="app-shell" data-budgets-view={tab === "metas" ? "true" : undefined} data-admin-view={tab === "admin" && data.isAdmin ? "true" : undefined} data-summary-view={tab === "resumo" ? "true" : undefined} data-expenses-view={(tab === "gastos" && !showImport) || (tab === "entradas" && incomeAvailable) ? "true" : undefined} data-financial-form={tab === "novo" || tab === "nova-entrada" ? "true" : undefined} data-categories-view={tab === "categorias" ? "true" : undefined}>
     {(tab === "novo" || tab === "nova-entrada" || expenseEdit.id > 0 || incomeEdit.id > 0) && <FinancialFormSupport scope={`${tab}:${expenseEdit.id}:${incomeEdit.id}`}/>}
     <a className="skip-link" href="#main-content">Ir para o conteúdo principal</a>
     <AppSidebar items={navigationItems} tab={sidebarActiveTab} onNavigate={openMobileTab} isAdmin={data.isAdmin} households={data.households} selectedHousehold={selectedHousehold} householdName={data.household?.name ?? "Sua família"} onHouseholdChange={selectHousehold}/>
@@ -733,6 +734,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
       {confirmedImport?.householdId === selectedHousehold && confirmedImport.month === month && <StatusNotice tone="success" message="Importação concluída. Os gastos foram confirmados pelo servidor." onClose={() => setConfirmedImport(null)}/>}
       {notice && <StatusNotice message={notice.message} tone={notice.tone} onClose={() => setNoticeState(null)}/>}
       {isPending("setHouseholdIncome") || loadedQuery !== queryKey ? tab === "resumo" ? <><div className="summary-desktop"><LoadingSkeleton/></div><MobileSummaryLoading allowIncome={Boolean(data.household?.allowIncome)}/></> : (tab === "gastos" && !showImport) || tab === "entradas" ? <><div className="expenses-desktop"><LoadingSkeleton/></div><MobileStatementLoading/></> : tab === "categorias" ? <><div className="categories-desktop"><LoadingSkeleton/></div><MobileCategoriesLoading/></> : tab === "relatorio" ? <><div className="report-desktop-loading"><LoadingSkeleton/></div><MobileReportLoading/></> : tab === "admin" && data.isAdmin ? <><div className="admin-desktop"><LoadingSkeleton/></div><MobileAdministrationLoading/></> : <LoadingSkeleton/> : queryError ? <div role="alert" className={(tab === "gastos" && !showImport) || tab === "entradas" ? "finora-expenses-error" : tab === "relatorio" ? "report-query-error" : undefined}><p>{queryError}</p><button className="primary" onClick={()=>{financeClient.invalidate();setRefreshKey(value=>value+1);}}>Tentar novamente</button></div> : <>
+        {tab === "metas" && <BudgetWorkspace key={`${selectedHousehold}:${month}`} householdId={selectedHousehold} month={month} monthLabel={monthLabel} categories={data.categories} onOpenMonth={openMobileMonth} onBack={()=>backMobile(()=>setMobileMenu("more"))}/> }
         {tab === "resumo" && <><section className="summary-desktop">
           <FinancialSummary allowIncome={Boolean(data.household?.allowIncome)} monthLabel={monthLabel} expensesTotal={total} incomeTotal={incomeTotal} balance={balance} expenseCount={data.expenses.length} incomeCount={data.incomes.length}/>
           <div className="mobile-summary-actions mobile-only"><button type="button" className="primary" onClick={()=>openTab("novo")}><Icon name="plus"/>Novo gasto</button></div>
@@ -772,7 +774,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
   </div>;
 }
 
-function tabTitle(tab:string) { return ({resumo:"Visão geral",novo:"Adicionar gasto","nova-entrada":"Adicionar entrada",gastos:"Histórico de gastos",entradas:"Entradas e saldo",categorias:"Suas categorias",relatorio:"Relatório mensal",admin:"Painel administrativo"} as Record<string,string>)[tab]; }
+function tabTitle(tab:string) { return ({resumo:"Visão geral",novo:"Adicionar gasto","nova-entrada":"Adicionar entrada",gastos:"Histórico de gastos",entradas:"Entradas e saldo",categorias:"Suas categorias",relatorio:"Relatório mensal",admin:"Painel administrativo",metas:"Metas e limites"} as Record<string,string>)[tab]; }
 function addMonths(date:string,offset:number) { const [year,month,day]=date.split("-").map(Number); const first=new Date(Date.UTC(year,month-1+offset,1)); const lastDay=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate(); return `${first.getUTCFullYear()}-${String(first.getUTCMonth()+1).padStart(2,"0")}-${String(Math.min(day,lastDay)).padStart(2,"0")}`; }
 function expenseInMonth(expense: Expense, month: string) { return expense.referenceMonth ? expense.referenceMonth === month : Boolean(expense.occurredAt?.startsWith(month)); }
 function expenseDateKey(expense: Expense) { return expense.occurredAt ?? `${expense.referenceMonth ?? "9999-12"}-31`; }
