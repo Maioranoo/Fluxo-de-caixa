@@ -3,13 +3,14 @@ import * as schema from "../../../db/schema.ts";
 import { parseCategoryAppearance } from "../category-appearance.ts";
 
 // Explicit registry: never silently omit a new application table.
-const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits];
+const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits, schema.monthlyBudgets, schema.budgetAlertReceipts];
 export const BACKUP_TABLES = tables.map(table => {
   const config = getTableConfig(table);
   return { name: config.name, columns: config.columns.map(c => ({ name: c.name, integer: c.getSQLType() === "integer", required: c.notNull })) };
 });
-type BackupSchemaVersion = 7 | 8;
-const tablesForVersion = (version: BackupSchemaVersion) => BACKUP_TABLES.map(table => version === 7 && table.name === "categories"
+type BackupSchemaVersion = 7 | 8 | 9;
+const budgetTables = new Set(["monthly_budgets","budget_alert_receipts"]);
+const tablesForVersion = (version: BackupSchemaVersion) => BACKUP_TABLES.filter(table=>version===9 || !budgetTables.has(table.name)).map(table => version === 7 && table.name === "categories"
   ? { ...table, columns: table.columns.filter(column => column.name !== "icon_key" && column.name !== "color_key") }
   : table);
 export const BACKUP_MAX_ROWS = 20_000;
@@ -35,7 +36,7 @@ export async function backupHash(value: unknown) {
 
 // All counts, schema metadata, sequences and data come from ONE SQLite statement.
 // Counts guard row volume before aggregation. No independent paginated reads.
-export function backupSnapshotSql(version: BackupSchemaVersion = 8) {
+export function backupSnapshotSql(version: BackupSchemaVersion = 9) {
   const snapshotTables = tablesForVersion(version);
   const names = snapshotTables.map(t => literal(t.name)).join(",");
   const counts = snapshotTables.map(t => `(SELECT count(*) FROM ${quote(t.name)})`).join("+");
@@ -62,9 +63,9 @@ async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
   return JSON.parse(result.payload) as Snapshot;
 }
 
-function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = 8) {
+function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = 9) {
   if (!snapshot || !Array.isArray(snapshot.unknown) || snapshot.unknown.length || !Array.isArray(snapshot.definitions) || !Array.isArray(snapshot.sequences)) throw new BackupError("Schema desconhecido ou backup incompatível.");
-  if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(BACKUP_TABLES.map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
+  if (JSON.stringify(Object.keys(snapshot.rows).sort()) !== JSON.stringify(tablesForVersion(version).map(t => t.name).sort())) throw new BackupError("Conjunto de tabelas incompleto.");
   let count = 0;
   const indexed = new Map<string, Map<string, Record<string, Cell>>>();
   for (const table of tablesForVersion(version)) {
@@ -84,7 +85,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = 8) 
         if (c.integer && value !== null && (value.length > 20 || !/^-?(0|[1-9]\d*)$/.test(value) || BigInt(value) < -(2n ** 63n) || BigInt(value) >= 2n ** 63n)) throw new BackupError("Inteiro inválido.");
         record[c.name] = value;
       });
-      if (version === 8 && table.name === "categories") {
+      if (version >= 8 && table.name === "categories") {
         try { parseCategoryAppearance({iconKey:record.icon_key,colorKey:record.color_key}); }
         catch { throw new BackupError("Chave de aparência de categoria inválida."); }
       }
@@ -102,6 +103,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = 8) 
     ["import_batch_categories", "import_batch_id", "import_batches"], ["import_batch_categories", "category_id", "categories"],
     ["expenses", "household_id", "households"], ["expenses", "category_id", "categories"], ["expenses", "import_batch_id", "import_batches"],
     ["incomes", "household_id", "households"], ["incomes", "category_id", "categories"],
+    ...(version===9 ? [["monthly_budgets","household_id","households"],["monthly_budgets","category_id","categories"],["budget_alert_receipts","budget_id","monthly_budgets"]] as [string,string,string][] : []),
   ];
   for (const [table, column, parent] of refs) for (const record of indexed.get(table)!.values()) {
     if (record[column] === null) continue;
@@ -111,6 +113,20 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = 8) 
   }
   for (const pair of indexed.get("import_batch_categories")!.values()) {
     if (indexed.get("import_batches")!.get(pair.import_batch_id!)!.household_id !== indexed.get("categories")!.get(pair.category_id!)!.household_id) throw new BackupError("Relacionamento entre famílias incompatível.");
+  }
+  if (version===9) {
+    const scopes=new Set<string>(), receipts=new Set<string>();
+    for (const b of indexed.get("monthly_budgets")!.values()) {
+      const scope=`${b.household_id}:${b.month}:${b.category_id ?? "general"}`;
+      if (!/^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(b.month??"") || BigInt(b.limit_cents!)<1n || BigInt(b.limit_cents!)>99999999999n || scopes.has(scope)) throw new BackupError("Orçamento inválido ou duplicado.");
+      if (b.category_id!==null && indexed.get("categories")!.get(b.category_id!)!.kind!=="expense") throw new BackupError("Orçamento exige categoria de despesa.");
+      scopes.add(scope);
+    }
+    for (const receipt of indexed.get("budget_alert_receipts")!.values()) {
+      const key=`${receipt.budget_id}:${receipt.threshold}`;
+      if (!["80","90","100"].includes(receipt.threshold!) || receipts.has(key)) throw new BackupError("Controle de alerta inválido ou duplicado.");
+      receipts.add(key);
+    }
   }
   const sequences = new Set<string>();
   for (const pair of snapshot.sequences) {
@@ -124,7 +140,7 @@ export async function createBackup(db: BackupDatabase): Promise<Backup> {
   validateSnapshot(snapshot);
   const counts = Object.fromEntries(BACKUP_TABLES.map(t => [t.name, snapshot.rows[t.name].length]));
   const tableHashes = Object.fromEntries(await Promise.all(BACKUP_TABLES.map(async t => [t.name, await backupHash(snapshot.rows[t.name])])));
-  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion: 8 as const, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
+  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion: 9 as const, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
   const backup = { ...body, integrity: await backupHash(body) };
   if (new TextEncoder().encode(JSON.stringify(backup)).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Backup excede o limite seguro.", 413);
   return backup;
@@ -134,28 +150,29 @@ export async function validateBackup(text: string): Promise<Backup> {
   if (new TextEncoder().encode(text).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Arquivo excede o limite seguro.");
   let backup: Backup;
   try { backup = JSON.parse(text); } catch { throw new BackupError("Formato de backup inválido."); }
-  if (!backup || backup.format !== "financas-familia-backup" || backup.version !== 1 || ![7,8].includes(backup.schemaVersion) || typeof backup.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT.*Z$/.test(backup.createdAt) || !Number.isFinite(Date.parse(backup.createdAt))) throw new BackupError("Versão ou manifesto incompatível.");
+  if (!backup || backup.format !== "financas-familia-backup" || backup.version !== 1 || ![7,8,9].includes(backup.schemaVersion) || typeof backup.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT.*Z$/.test(backup.createdAt) || !Number.isFinite(Date.parse(backup.createdAt))) throw new BackupError("Versão ou manifesto incompatível.");
   const { integrity, ...body } = backup;
   if (integrity !== await backupHash(body)) throw new BackupError("Integridade do arquivo inválida.");
   validateSnapshot(backup.snapshot,backup.schemaVersion);
   if (backup.schemaHash !== await backupHash([backup.snapshot.definitions, backup.snapshot.info])) throw new BackupError("Integridade do schema inválida.");
-  for (const table of BACKUP_TABLES) if (backup.counts[table.name] !== backup.snapshot.rows[table.name].length || backup.tableHashes[table.name] !== await backupHash(backup.snapshot.rows[table.name])) throw new BackupError("Contagem ou hash de tabela inválido.");
+  for (const table of tablesForVersion(backup.schemaVersion)) if (backup.counts[table.name] !== backup.snapshot.rows[table.name].length || backup.tableHashes[table.name] !== await backupHash(backup.snapshot.rows[table.name])) throw new BackupError("Contagem ou hash de tabela inválido.");
   return backup;
 }
 
-/** Project only the trusted destination's exact additive migration back to schema 7.
+/** Project the trusted destination's additive migrations back to schema 7 or 8.
  * Nothing in backup.snapshot.definitions is executed. Extra indexes/triggers still mismatch.
  */
-async function schema7DestinationHash(target: Snapshot) {
-  const definitions = target.definitions.map(row => {
-    if (row[0] !== "table" || row[1] !== "categories") return row;
+async function compatibleDestinationHash(target: Snapshot, version: BackupSchemaVersion) {
+  const definitions = target.definitions.filter(row=>version===9 || !budgetTables.has(row[2]!)).map(row => {
+    if (version!==7 || row[0] !== "table" || row[1] !== "categories") return row;
     const sql = row[3] ?? "";
     const withoutIcon = sql.replace(/,\s*`icon_key`\s+text(?=\s*[,\)])/i, "");
     const withoutColor = withoutIcon.replace(/,\s*`color_key`\s+text(?=\s*[,\)])/i, "");
     if (withoutIcon === sql || withoutColor === withoutIcon) throw new BackupError("Schema do destino incompatível.");
     return [...row.slice(0,3),withoutColor];
   });
-  const info = {...target.info,categories:target.info.categories.filter(column=>column[0] !== "icon_key" && column[0] !== "color_key")};
+  const info = Object.fromEntries(Object.entries(target.info).filter(([name])=>version===9 || !budgetTables.has(name)));
+  if(version===7) info.categories=info.categories.filter(column=>column[0] !== "icon_key" && column[0] !== "color_key");
   return backupHash([definitions,info]);
 }
 
@@ -166,11 +183,11 @@ export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: st
   const target = await readSnapshot(db);
   validateSnapshot(target);
   if (Object.values(target.rows).some(rows => rows.length)) throw new BackupError("Restauração exige banco local vazio; mesclagem não é permitida.");
-  const expectedSchemaHash = backup.schemaVersion === 7 ? await schema7DestinationHash(target) : await backupHash([target.definitions,target.info]);
+  const expectedSchemaHash = await compatibleDestinationHash(target,backup.schemaVersion);
   if (backup.schemaHash !== expectedSchemaHash) throw new BackupError("Schema do destino incompatível.");
   const restoredRows = Object.fromEntries(BACKUP_TABLES.map(table => {
-    const sourceColumns = backup.snapshot.columnOrder[table.name];
-    return [table.name,backup.snapshot.rows[table.name].map(row=>table.columns.map(column=>{
+    const sourceColumns = backup.snapshot.columnOrder[table.name] ?? [];
+    return [table.name,(backup.snapshot.rows[table.name] ?? []).map(row=>table.columns.map(column=>{
       const index = sourceColumns.indexOf(column.name);
       return index < 0 ? null : row[index];
     }))];

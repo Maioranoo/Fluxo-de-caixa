@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { CategoryColorKey, CategoryIconKey } from "../app/lib/category-appearance";
 
 export const requestRateLimits = sqliteTable("request_rate_limits", {
@@ -123,3 +123,27 @@ export const incomes = sqliteTable("incomes", {
   index("idx_incomes_household_date").on(t.householdId, t.occurredAt),
   index("idx_incomes_household_category_date").on(t.householdId, t.categoryId, t.occurredAt),
 ]);
+
+// No stored consumption: real expenses remain the only financial source.
+export const monthlyBudgets = sqliteTable("monthly_budgets", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  householdId: integer("household_id").notNull().references(() => households.id),
+  month: text("month").notNull(),
+  categoryId: integer("category_id").references(() => categories.id, { onDelete: "restrict" }),
+  limitCents: integer("limit_cents").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t => [
+  uniqueIndex("idx_budgets_general").on(t.householdId,t.month).where(sql`${t.categoryId} IS NULL`),
+  uniqueIndex("idx_budgets_category").on(t.householdId,t.month,t.categoryId).where(sql`${t.categoryId} IS NOT NULL`),
+  index("idx_budgets_category_id").on(t.categoryId),
+  check("budget_month_valid",sql`length(${t.month})=7 AND ${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]' AND substr(${t.month},1,4) BETWEEN '2000' AND '2200' AND substr(${t.month},6,2) BETWEEN '01' AND '12'`),
+  check("budget_limit_valid",sql`typeof(${t.limitCents})='integer' AND ${t.limitCents} BETWEEN 1 AND 99999999999`),
+]);
+
+export const budgetAlertReceipts = sqliteTable("budget_alert_receipts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  budgetId: integer("budget_id").notNull().references(() => monthlyBudgets.id, { onDelete: "cascade" }),
+  threshold: integer("threshold").$type<80 | 90 | 100>().notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t => [uniqueIndex("idx_budget_alert_threshold").on(t.budgetId,t.threshold),check("budget_threshold_valid",sql`${t.threshold} IN (80,90,100)`)]);

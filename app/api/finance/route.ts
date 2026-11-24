@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
-import { categories, categoryRules, expenses, householdMembers, households, importBatches, incomes, paymentMethods } from "../../../db/schema";
+import { categories, categoryRules, expenses, householdMembers, households, importBatches, incomes, paymentMethods, monthlyBudgets } from "../../../db/schema";
 import { isCategoryKind, isValidDateInput, isValidMonthInput, normalizeCategoryName, normalizeDescription, normalizeImportedDescription, normalizePaymentName, parseInstallments, parseMoneyInput, parsePositiveSafeInteger } from "../../lib/validation";
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
@@ -171,12 +171,14 @@ export async function PATCH(request: Request) {
       const [currentCategory] = await db.select({ kind: categories.kind }).from(categories).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).limit(1);
       if (!currentCategory) return Response.json({ error: "Categoria não encontrada." }, { status: 404 });
       if (currentCategory.kind !== kind) {
+        const budgets = await db.select({id:monthlyBudgets.id}).from(monthlyBudgets).where(and(eq(monthlyBudgets.householdId,context.householdId),eq(monthlyBudgets.categoryId,id))).limit(1);
+        if (budgets.length) return Response.json({error:"Essa categoria possui limites mensais e não pode mudar de tipo."},{status:409});
         const linked = currentCategory.kind === "income"
           ? await db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.householdId, context.householdId), eq(incomes.categoryId, id))).limit(1)
           : await db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, id))).limit(1);
         if (linked.length) return Response.json({ error: "Essa categoria já possui lançamentos e não pode mudar de tipo." }, { status: 409 });
       }
-      const [category] = await db.update(categories).set({ name, kind, ...appearance }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId))).returning({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey });
+      const [category] = await db.update(categories).set({ name, kind, ...appearance }).where(and(eq(categories.id, id), eq(categories.householdId, context.householdId), kind === "income" ? sql`NOT EXISTS (SELECT 1 FROM monthly_budgets WHERE category_id=${id} AND household_id=${context.householdId})` : sql`1`)).returning({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey });
       return category ? Response.json({ category }) : Response.json({ error: "Categoria não encontrada." }, { status: 404 });
     } catch { return Response.json({ error: "Já existe uma categoria com esse nome." }, { status: 409 }); }
   } catch (error) { return accessResponse(error, logger, started); }
@@ -212,10 +214,12 @@ export async function DELETE(request: Request) {
       await db.delete(paymentMethods).where(and(eq(paymentMethods.id, id), eq(paymentMethods.householdId, context.householdId)));
       return Response.json({ ok: true });
     }
-    const [linkedExpenses, linkedIncomes] = await Promise.all([
+    const [linkedExpenses, linkedIncomes, linkedBudgets] = await Promise.all([
       db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, id))).limit(1),
       db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.householdId, context.householdId), eq(incomes.categoryId, id))).limit(1),
+      db.select({id:monthlyBudgets.id}).from(monthlyBudgets).where(and(eq(monthlyBudgets.householdId,context.householdId),eq(monthlyBudgets.categoryId,id))).limit(1),
     ]);
+    if (linkedBudgets.length) return Response.json({error:"Essa categoria possui limites mensais. Exclua-os antes de apagar a categoria."},{status:409});
     if (linkedExpenses.length || linkedIncomes.length) return Response.json({ error: "Essa categoria possui lançamentos. Exclua-os antes de apagar a categoria." }, { status: 409 });
     const results = await db.batch([
       db.delete(categoryRules).where(and(eq(categoryRules.householdId, context.householdId), eq(categoryRules.categoryId, id))),
