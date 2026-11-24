@@ -5,7 +5,7 @@ import {MobileFinanceReport} from "./mobile-finance-report";
 import {MobileReportDistribution} from "./mobile-report-distribution";
 import {HistoricalMonthBars} from "./report-history-bars";
 import {usePrivateMoney} from "./mobile-value-privacy";
-import {DialogFrame,useResponsiveConfirm} from "./ui";
+import {useResponsiveConfirm} from "./ui";
 import {parseReportPeriod,type ReportMonthCount} from "../lib/report-period";
 import {reportCategoryDestination,reportRangeLabel,reportSlicesFromAggregates} from "../lib/report-presentation";
 import type {ReportsPayload} from "../lib/reports";
@@ -21,7 +21,6 @@ export function HistoricalFinanceReport(props:Props) {
   const {householdId,month,monthLabel,allowIncome,revision,months,onMonthsChange,onReadiness}=props;
   const {hidden}=usePrivateMoney();
   const [result,setResult]=useState<Result|null>(null),[retry,setRetry]=useState(0);
-  const [target,setTarget]=useState<ReportCategoryTarget|null>(null);
   const {confirmAction,confirmation}=useResponsiveConfirm();
   const key=`${householdId}:${month}:${months}:${allowIncome}:${retry}`;
   const rangeId=useId();
@@ -43,8 +42,7 @@ export function HistoricalFinanceReport(props:Props) {
     if(!report)return;
     const destination=reportCategoryDestination(category,report);
     if(!destination)return;
-    if(destination.requiresMonthlyNotice)setTarget(category);
-    else props.onOpenCategory(category);
+    props.onOpenCategory({...category,period:report.period});
   };
   const printMonthly=async()=>{
     if(months>1||hidden){
@@ -57,7 +55,7 @@ export function HistoricalFinanceReport(props:Props) {
     <div className="report-period-controls no-print">
       <div className="report-period-choices" role="group" aria-label="Duração do relatório">{([1,3,12] as const).map(count=>{
         let valid=true;try{parseReportPeriod(new URLSearchParams({month,months:String(count)}));}catch{valid=false;}
-        return <button key={count} type="button" aria-pressed={months===count} disabled={!valid} onClick={()=>{setTarget(null);onMonthsChange(count);}}>{count} {count===1?"mês":"meses"}</button>;
+        return <button key={count} type="button" aria-pressed={months===count} disabled={!valid} onClick={()=>onMonthsChange(count)}>{count} {count===1?"mês":"meses"}</button>;
       })}</div>
       <p id={rangeId} className="report-range" aria-live="polite">{requestedPeriod?reportRangeLabel(requestedPeriod):"O período ultrapassa o limite de janeiro de 2000. Selecione um período menor."}</p>
       {months===12&&<p className="report-window-note">Janela móvel de 12 meses, terminando em {monthLabel}. Não representa necessariamente o ano-calendário.</p>}
@@ -68,7 +66,6 @@ export function HistoricalFinanceReport(props:Props) {
     </>}
     <div className="monthly-report-export no-print"><p>Impressão e PDF mensais: <strong>{monthLabel}</strong>. {months>1?"O arquivo não inclui os demais meses deste período.":""}</p>{hidden&&<p>Privacidade ativa: o arquivo incluirá os valores reais.</p>}<button type="button" className="primary" onClick={()=>void printMonthly()}>Imprimir / salvar PDF mensal</button></div>
     <div className="report-monthly-document">{props.children}</div>
-    {target&&report&&<DialogFrame titleId="report-monthly-statement-title" title="O Extrato ainda é mensal" onClose={()=>setTarget(null)}><p>O Relatório reúne {reportRangeLabel(report.period)}. O Extrato disponível mostra somente um mês por vez.</p><p>Para esta categoria, você pode consultar apenas <strong>{monthLabel}</strong>. Esses lançamentos não representam o total de {months} meses.</p><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setTarget(null)}>Continuar no Relatório</button><button type="button" className="primary" onClick={()=>{const selected=target;setTarget(null);requestAnimationFrame(()=>props.onOpenCategory(selected));}}>Ver apenas {monthLabel}</button></div></DialogFrame>}
     {confirmation}
   </div>;
 }

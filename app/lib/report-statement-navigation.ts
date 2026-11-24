@@ -1,7 +1,7 @@
 import type {CategoryKind} from "./finance-ui";
 
-export type ReportCategoryTarget = {categoryId:number|null;kind:CategoryKind};
-export type ReportStatementLink = {householdId:string;month:string;category:string;type:CategoryKind};
+export type ReportCategoryTarget = {categoryId:number|null;kind:CategoryKind;period?:{startMonth:string;endMonth:string;months?:1|3|12}};
+export type ReportStatementLink = {householdId:string;month:string;category:string;type:CategoryKind;from?:string;to?:string};
 
 /** Mobile view state only. The caller keeps the authorized family and loaded month. */
 export function statementFiltersForReportCategory(target:ReportCategoryTarget,allowIncome:boolean) {

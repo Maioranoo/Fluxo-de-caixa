@@ -19,5 +19,5 @@ export function reportSlicesFromAggregates(report: ReportsPayload): ReportCatego
 export function reportCategoryDestination(target: ReportCategoryTarget, report: ReportsPayload) {
   if (target.kind === "income" && !report.household.allowIncome) return null;
   if (!report.categoryDistribution.some(row => row.categoryId === target.categoryId && row.kind === target.kind)) return null;
-  return { target, month: report.period.endMonth, months: report.period.months, requiresMonthlyNotice: report.period.months > 1 };
+  return { target, period: { ...report.period } };
 }

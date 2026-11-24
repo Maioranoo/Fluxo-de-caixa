@@ -1,0 +1,14 @@
+@media screen and (max-width:800px){
+  .statement-month-group{margin:24px 0 0;min-width:0}
+  .statement-month-group h3{margin:0 0 12px;font-size:18px;line-height:25px;text-transform:capitalize;overflow-wrap:anywhere}
+  .statement-load-more{display:grid;gap:12px;justify-items:center;padding:18px 0;color:var(--muted);font-size:13px}
+  .statement-load-more button,.statement-query-error button{min-height:46px;padding:10px 20px;border:0;border-radius:999px;background:var(--deep-green,#112c25);color:var(--paper);font:600 14px/20px Inter,sans-serif;touch-action:manipulation}
+  .statement-load-more button:disabled{opacity:.55}
+  .statement-query-error,.statement-refresh-note{padding:16px;border-radius:16px;background:var(--paper);color:var(--muted);font-size:13px;line-height:20px;overflow-wrap:anywhere}
+  .statement-period-modes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .statement-period-modes button{min-height:44px;padding:10px 14px;border:0;border-radius:999px;background:var(--green-soft);color:var(--ink);font:inherit;touch-action:manipulation}
+  .statement-period-modes button[aria-pressed=true]{background:var(--deep-green,#112c25);color:var(--paper)}
+  [aria-labelledby="statement-period-title"] form label{display:grid;gap:8px;margin:16px 0;color:var(--muted);font-size:13px}
+  [aria-labelledby="statement-period-title"] form input{min-width:0;min-height:50px;font-size:16px}
+  .statement-load-more button:focus-visible,.statement-period-modes button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+}

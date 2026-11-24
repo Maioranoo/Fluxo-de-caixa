@@ -1,5 +1,5 @@
 /** Mobile presentation history. No financial records or draft values are serialized. */
-export type MobileRoute={tab:string;family:string;month:string;allowIncome?:boolean;type:"all"|"expense"|"income";menu:"more"|"launch"|null;importing:boolean;monthPicker:boolean;edit:{kind:"expense"|"income"|"member";id:number}|null;deletion:{kind:"expense"|"category";id:number}|null;report:{householdId:string;month:string;category:string;type:"expense"|"income"}|null};
+export type MobileRoute={tab:string;family:string;month:string;allowIncome?:boolean;type:"all"|"expense"|"income";menu:"more"|"launch"|null;importing:boolean;monthPicker:boolean;edit:{kind:"expense"|"income"|"member";id:number}|null;deletion:{kind:"expense"|"category";id:number}|null;report:{householdId:string;month:string;category:string;type:"expense"|"income";from?:string;to?:string}|null};
 export type HistoryPosition={top:number;focus:string};
 type OwnedState={version:1;session:string;epoch:number;id:number;index:number};
 type Entry={state:OwnedState;route:MobileRoute;views:Record<string,unknown>;position:HistoryPosition;rootDialog?:boolean};
