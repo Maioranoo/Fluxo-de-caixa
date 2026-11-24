@@ -7,6 +7,8 @@ export type BudgetDatabase = { prepare(sql: string): {
 } };
 type BudgetRow = { id: number; householdId: number; month: string; categoryId: number | null; limitCents: number; createdAt: string; updatedAt: string };
 const columns = 'id,household_id AS householdId,month,category_id AS categoryId,limit_cents AS limitCents,created_at AS createdAt,updated_at AS updatedAt';
+// Shared exact competence rule. The alias b always denotes an owned monthly budget.
+export const budgetConsumptionSql = "COALESCE((SELECT SUM(e.amount_cents) FROM expenses e WHERE e.household_id=b.household_id AND COALESCE(e.reference_month,substr(e.occurred_at,1,7))=b.month AND (b.category_id IS NULL OR e.category_id=b.category_id)),0)";
 const fail = (message: string, status=400): never => { throw new AccessError(message,status); };
 export function parseBudgetMonth(value: unknown): string {
   if (typeof value !== "string" || !/^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(value)) return fail("Informe uma competência válida (AAAA-MM), entre 2000 e 2200.");
@@ -28,7 +30,7 @@ export async function readBudgets(db: BudgetDatabase, householdId: number, input
   const month = parseBudgetMonth(input);
   // One statement: budget and consumption share the same SQLite snapshot.
   const {results} = await db.prepare(`SELECT b.id,b.household_id AS householdId,b.month,b.category_id AS categoryId,b.limit_cents AS limitCents,b.created_at AS createdAt,b.updated_at AS updatedAt,c.name AS categoryName,c.icon_key AS iconKey,c.color_key AS colorKey,
-    CAST(COALESCE((SELECT SUM(e.amount_cents) FROM expenses e WHERE e.household_id=b.household_id AND COALESCE(e.reference_month,substr(e.occurred_at,1,7))=b.month AND (b.category_id IS NULL OR e.category_id=b.category_id)),0) AS TEXT) AS consumed
+    CAST(${budgetConsumptionSql} AS TEXT) AS consumed
     FROM monthly_budgets b LEFT JOIN categories c ON c.id=b.category_id AND c.household_id=b.household_id AND c.kind='expense'
     WHERE b.household_id=? AND b.month=? ORDER BY b.category_id IS NOT NULL,b.category_id,b.id`).bind(householdId,month).all<BudgetRow & {categoryName: string | null; iconKey: string | null; colorKey: string | null; consumed: string}>();
   return { month, budgets: results.map(({consumed,...budget}) => {

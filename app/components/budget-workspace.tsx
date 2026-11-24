@@ -14,6 +14,7 @@ import {usePrivateMoney} from "./mobile-value-privacy";
 import {FeedbackForm} from "./mobile-feedback";
 import {DialogFrame} from "./ui";
 import {Icon} from "./icons";
+import {BudgetAlertPanel,type BudgetAlertHandle} from "./budget-alert-panel";
 
 type Props={householdId:string;month:string;monthLabel:string;categories:Category[];onOpenMonth:()=>void;onBack:()=>void};
 type Write=(method:"POST"|"PATCH"|"DELETE",body:Record<string,unknown>)=>Promise<string|null>;
@@ -101,6 +102,7 @@ export function BudgetWorkspace({householdId,month,monthLabel,categories,onOpenM
   const {hidden}=usePrivateMoney();
   const [rows,setRows]=useState<MonthlyBudget[]|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[editor,setEditor]=useState<{budget:MonthlyBudget|null;category:string}|null>(null);
   const [reload,setReload]=useState(0),active=useRef(true),reader=useRef<AbortController|null>(null),epoch=useRef(0);
+  const alertPanel=useRef<BudgetAlertHandle>(null);
   const read=useCallback(async()=>{
     if(!active.current)return;
     const version=++epoch.current;reader.current?.abort();const controller=new AbortController();reader.current=controller;
@@ -108,6 +110,7 @@ export function BudgetWorkspace({householdId,month,monthLabel,categories,onOpenM
       const response=await fetch(`/api/budgets?month=${encodeURIComponent(month)}`,{headers:{"x-household-id":householdId},cache:"no-store",signal:controller.signal});
       const payload=await response.json();if(!active.current||version!==epoch.current)return;
       if(!response.ok||!isBudgetResponse(payload,householdId,month))throw new Error(payload?.error??"Não foi possível consultar os limites.");
+      alertPanel.current?.reconcile(payload.budgets);
       setRows(payload.budgets);setError("");
     }catch(cause){if(active.current&&version===epoch.current&&!(cause instanceof DOMException&&cause.name==="AbortError")){setRows(null);setError(cause instanceof Error?cause.message:"Não foi possível consultar os limites.");}}
   },[householdId,month]);
@@ -117,7 +120,9 @@ export function BudgetWorkspace({householdId,month,monthLabel,categories,onOpenM
     const payload=await response.json();if(!active.current)return null;
     if(!response.ok)return payload?.error??"Não foi possível salvar o limite.";
     setNotice(method==="DELETE"?"Limite excluído. As despesas foram preservadas.":method==="PATCH"?"Limite atualizado para este mês.":"Limite criado para este mês.");
-    await read();return null;
+    await read();
+    if(method!=="DELETE")requestAnimationFrame(()=>{if(active.current)void alertPanel.current?.verify(false);});
+    return null;
   };
   const general=rows?.find(b=>b.categoryId===null),categoryRows=rows?.filter(b=>b.categoryId!==null)??[],choices=budgetChoices(categories,rows??[]);
   return <section className="budget-workspace" aria-label="Metas e limites financeiros">
@@ -125,6 +130,7 @@ export function BudgetWorkspace({householdId,month,monthLabel,categories,onOpenM
     {notice&&<p className="budget-notice" role="status"><Icon name="check" size={18}/>{notice}</p>}
     {error?<div className="budget-empty budget-error" role="alert"><Icon name="alert"/><h2>Não foi possível carregar os limites</h2><p>{error}</p><button className="secondary" type="button" onClick={()=>{setError("");setReload(n=>n+1);}}>Tentar novamente</button></div>:rows===null?<div className="budget-loading" role="status" aria-label="Carregando limites"><div/><div/><div/><span className="sr-only">Carregando limites…</span></div>:<>
       {general?<BudgetCard budget={general} hidden={hidden} onEdit={()=>setEditor({budget:general,category:"general"})}/>:<button type="button" className="budget-card budget-general budget-general-empty" onClick={()=>setEditor({budget:null,category:"general"})}><strong>ORÇAMENTO DO MÊS</strong><span>Nenhum orçamento geral definido para este mês.</span><b><Icon name="plus" size={18}/>Definir orçamento do mês</b></button>}
+      <BudgetAlertPanel ref={alertPanel} householdId={householdId} month={month} budgets={rows} onRefresh={read}/>
       <div className="budget-section-heading"><h2>Categorias</h2></div>
       {categoryRows.length?<div className="budget-category-grid">{categoryRows.map(b=><BudgetCard key={b.id} budget={b} hidden={hidden} onEdit={()=>setEditor({budget:b,category:String(b.categoryId)})}/>)}</div>:<div className="budget-empty"><Icon name="categories" size={28}/><h3>Nenhum limite por categoria</h3><p>Defina quanto quer gastar por categoria e acompanhe o ritmo do mês.</p></div>}
       <button className="primary budget-create" type="button" disabled={!choices.length} onClick={()=>setEditor({budget:null,category:""})}><Icon name="plus" size={19}/>{choices.length?"Novo limite":"Todos os limites definidos"}</button>

@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { getD1, getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
-import { categories, categoryRules, expenses, householdMembers, importBatchCategories, importBatches, incomes, paymentMethods } from "../../../db/schema";
+import { categories, categoryRules, expenses, householdMembers, importBatchCategories, importBatches, incomes, paymentMethods,monthlyBudgets } from "../../../db/schema";
+import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, validateImportPayload } from "../../lib/imports/validation.ts";
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
     }
     await measureOperation(logger, { operation: "database.import_commit", kind: "database", databaseBaselineLogging: config.databaseBaselineLogging, slowThresholdMs: config.slowDatabaseQueryMs }, () => d1.batch(statements));
     logger.info("import_completed", { operation: "import.commit", outcome: "success", durationMs: performance.now() - started, count: selected.length, mode: payload.value.mode });
-    return Response.json({ batch: { id: batchId, itemCount: selected.length, totalCents } }, { status: 201 });
+    return Response.json({ batch: { id: batchId, itemCount: selected.length, totalCents },affectedMonths:[payload.value.referenceMonth] }, { status: 201 });
   } catch (error) {
     return routeError(error, logger, started, "import.commit");
   }
@@ -120,8 +121,9 @@ export async function DELETE(request: Request) {
     const [batch] = await db.select({ id: importBatches.id }).from(importBatches).where(and(eq(importBatches.id, id), eq(importBatches.householdId, context.householdId))).limit(1);
     if (!batch) return Response.json({ error: "Importação não encontrada." }, { status: 404 });
     const created = await db.select({ categoryId: importBatchCategories.categoryId }).from(importBatchCategories).where(eq(importBatchCategories.importBatchId, id));
+    const removeExpenses=db.delete(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.importBatchId, id))).returning({referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt});
     const statements: unknown[] = [
-      db.delete(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.importBatchId, id))),
+      removeExpenses,
       db.delete(importBatchCategories).where(eq(importBatchCategories.importBatchId, id)),
       db.delete(importBatches).where(and(eq(importBatches.id, id), eq(importBatches.householdId, context.householdId))),
     ];
@@ -129,13 +131,15 @@ export async function DELETE(request: Request) {
       const unused = and(
         notExists(db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, item.categoryId), or(isNull(expenses.importBatchId), ne(expenses.importBatchId, id))))),
         notExists(db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.householdId, context.householdId), eq(incomes.categoryId, item.categoryId)))),
+        notExists(db.select({id:monthlyBudgets.id}).from(monthlyBudgets).where(and(eq(monthlyBudgets.householdId,context.householdId),eq(monthlyBudgets.categoryId,item.categoryId)))),
       );
       statements.unshift(db.delete(categoryRules).where(and(eq(categoryRules.householdId, context.householdId), eq(categoryRules.categoryId, item.categoryId), unused)));
       statements.push(db.delete(categories).where(and(eq(categories.id, item.categoryId), eq(categories.householdId, context.householdId), unused)));
     }
-    await measureOperation(logger, { operation: "database.import_delete", kind: "database", databaseBaselineLogging: config.databaseBaselineLogging, slowThresholdMs: config.slowDatabaseQueryMs }, () => db.batch(statements as unknown as Parameters<typeof db.batch>[0]));
+    const deletionIndex=statements.indexOf(removeExpenses);
+    const deleted=await measureOperation(logger, { operation: "database.import_delete", kind: "database", databaseBaselineLogging: config.databaseBaselineLogging, slowThresholdMs: config.slowDatabaseQueryMs }, () => db.batch(statements as unknown as Parameters<typeof db.batch>[0]));
     logger.info("import_deleted", { operation: "import.delete", outcome: "success", durationMs: performance.now() - started, deletedCount: 1 });
-    return Response.json({ deleted: id });
+    return Response.json({ deleted: id,affectedMonths:affectedBudgetMonths(deleted[deletionIndex] as {referenceMonth:string|null;occurredAt:string|null}[]) });
   } catch (error) {
     return routeError(error, logger, started, "import.delete");
   }

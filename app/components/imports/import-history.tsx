@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { formatDate } from "../../lib/finance-ui";
 import { usePrivateMoney } from "../mobile-value-privacy";
 import { EmptyState, useResponsiveConfirm } from "../ui";
+import {validBudgetMonths} from "../../lib/budget-affected-months";
 
 const HISTORY_PAGE_SIZE = 50;
 
 type ImportBatch = { id: number; originalFilename: string; sourceType: string; mode: string; referenceMonth: string; importedByName: string; itemCount: number; totalCents: number; createdAt: string };
 type ImportItem = { id: number; amountCents: number; description: string | null; occurredAt: string | null; category: string | null; paymentMethod: string | null; person: string | null };
 
-export function ImportHistory({ month, headers, refreshKey, onDeleted, paymentName }: { month: string; headers: Record<string, string>; refreshKey: number; onDeleted: () => void; paymentName: (key: string | null) => string }) {
+export function ImportHistory({ month, headers, refreshKey, onDeleted, onFinancialMutation, paymentName }: { month: string; headers: Record<string, string>; refreshKey: number; onDeleted: () => void; onFinancialMutation?:(months:string[])=>void; paymentName: (key: string | null) => string }) {
   const {money}=usePrivateMoney();
   const { confirmAction, confirmation } = useResponsiveConfirm();
   const [batches, setBatches] = useState<ImportBatch[]>([]);
@@ -91,7 +92,8 @@ export function ImportHistory({ month, headers, refreshKey, onDeleted, paymentNa
       if (!await confirmAction(`Excluir a importação “${batch.originalFilename}” com ${batch.itemCount} item(ns)?`)) return;
       if (view !== lifecycle.current) return;
       const response = await fetch(`/api/imports?id=${batch.id}`, { method: "DELETE", headers });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string;affectedMonths?:string[] };
+      if(response.ok&&!result.error)onFinancialMutation?.(validBudgetMonths(result.affectedMonths));
       if (view !== lifecycle.current) return;
       if (!response.ok || result.error) return setError(result.error ?? "Não foi possível excluir a importação.");
       setBatches(current => current.filter(item => item.id !== batch.id));

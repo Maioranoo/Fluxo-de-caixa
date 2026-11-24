@@ -12,6 +12,7 @@ import { InvalidFinanceMonthsError, loadFinanceData } from "../../lib/server/fin
 import { measureOperation, markErrorObserved } from "../../lib/server/observability/measure.ts";
 import { observabilityForRequest } from "../../lib/server/observability/runtime.ts";
 import { InvalidCategoryAppearanceError, parseCategoryAppearance } from "../../lib/category-appearance.ts";
+import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request);
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
     const insertStatements = chunkD1InsertValues(rows, 8).map(chunk => db.insert(expenses).values(chunk).returning());
     const created = (await db.batch(insertStatements as unknown as Parameters<typeof db.batch>[0])).flat();
     logger.info("expense_created", { operation: "expense.create", outcome: "success", durationMs: performance.now() - started, count: created.length });
-    return Response.json({ expenses: created.map(item => ({ ...item, category: ownedCategory?.name ?? null })), installments: installmentCount }, { status: 201 });
+    return Response.json({ expenses: created.map(item => ({ ...item, category: ownedCategory?.name ?? null })), installments: installmentCount, affectedMonths:affectedBudgetMonths(created) }, { status: 201 });
   } catch (error) { return accessResponse(error, logger, started); }
 }
 
@@ -129,13 +130,15 @@ export async function PATCH(request: Request) {
       if (!body.person && !imported) return invalid("Selecione um integrante válido.");
       const referenceMonth = imported ? (isValidMonthInput(body.referenceMonth) ? body.referenceMonth as string : currentExpense.referenceMonth) : null;
       const expenseUpdate = db.update(expenses).set({ amountCents, description: importedDescription, categoryId: ownedCategory?.id ?? null, paymentMethod: ownedPayment?.key ?? null, person: typeof body.person === "string" && body.person ? body.person : null, occurredAt: typeof body.occurredAt === "string" && body.occurredAt ? body.occurredAt : null, referenceMonth }).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).returning();
-      const expense = currentExpense.importBatchId
-        ? (await db.batch([expenseUpdate, db.update(importBatches).set(importBatchTotalsValues(currentExpense.importBatchId, context.householdId)).where(and(eq(importBatches.id, currentExpense.importBatchId), eq(importBatches.householdId, context.householdId)))]))[0][0]
-        : (await expenseUpdate)[0];
+      const previousCompetence=db.select({referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt}).from(expenses).where(and(eq(expenses.id,id),eq(expenses.householdId,context.householdId))).limit(1);
+      const [beforeUpdate,updated]=currentExpense.importBatchId
+        ? await db.batch([previousCompetence,expenseUpdate,db.update(importBatches).set(importBatchTotalsValues(currentExpense.importBatchId,context.householdId)).where(and(eq(importBatches.id,currentExpense.importBatchId),eq(importBatches.householdId,context.householdId)))])
+        : await db.batch([previousCompetence,expenseUpdate]);
+      const expense=updated[0];
       const pattern = normalizeMerchant(importedDescription);
       if (expense && imported && ownedCategory && pattern) await db.insert(categoryRules).values({ householdId: context.householdId, categoryId: ownedCategory.id, pattern, source: "learned" }).onConflictDoUpdate({ target: [categoryRules.householdId, categoryRules.pattern], set: { categoryId: ownedCategory.id, updatedAt: sql`CURRENT_TIMESTAMP` } });
       if (expense) logger.info("expense_updated", { operation: "expense.update", outcome: "success", durationMs: performance.now() - started });
-      return expense ? Response.json({ expense: { ...expense, category: ownedCategory?.name ?? null } }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
+      return expense ? Response.json({ expense: { ...expense, category: ownedCategory?.name ?? null },affectedMonths:affectedBudgetMonths([...beforeUpdate,expense]) }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
     }
     if (body.type === "income") {
       const id = parsePositiveSafeInteger(body.id), amountCents = parseMoneyInput(body.amount), categoryId = parsePositiveSafeInteger(body.categoryId), description = normalizeDescription(body.description);
@@ -193,14 +196,14 @@ export async function DELETE(request: Request) {
     if (type === "expense") {
       const [current] = await db.select({ amountCents: expenses.amountCents, importBatchId: expenses.importBatchId, installmentGroupId: expenses.installmentGroupId }).from(expenses).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).limit(1);
       if (!current) return Response.json({ error: "Gasto não encontrado." }, { status: 404 });
-      const removeExpense = db.delete(expenses).where(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId)).returning({ id: expenses.id });
-      let deleted: { id: number }[];
+      const removeExpense = db.delete(expenses).where(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId)).returning({ id: expenses.id,referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt });
+      let deleted: { id: number;referenceMonth:string|null;occurredAt:string|null }[];
       if (current.importBatchId) {
         const updateBatch = db.update(importBatches).set(importBatchTotalsValues(current.importBatchId, context.householdId)).where(and(eq(importBatches.id, current.importBatchId), eq(importBatches.householdId, context.householdId)));
         [deleted] = await db.batch([removeExpense, updateBatch]);
       } else [deleted] = await db.batch([removeExpense]);
       if (deleted.length) logger.info("expense_deleted", { operation: "expense.delete", outcome: "success", durationMs: performance.now() - started, deletedCount: deleted.length });
-      return deleted.length ? Response.json({ ok: true, deletedIds: deleted.map(item => item.id) }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
+      return deleted.length ? Response.json({ ok: true, deletedIds: deleted.map(item => item.id),affectedMonths:affectedBudgetMonths(deleted) }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
     }
     if (type === "income") {
       const deleted = await db.delete(incomes).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId))).returning({ id: incomes.id });

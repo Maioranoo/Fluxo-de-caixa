@@ -1,0 +1,17 @@
+# Fase 3.3 — Alertas internos de orçamentos
+
+Escopo aprovado: alertas dentro da tela Metas, preservando API mensal, regras financeiras, demais telas e schema 9. A tabela existente chama-se `budget_alert_receipts`, não `budget_alerts`.
+
+1. Testar e implementar `registerBudgetAlerts` em serviço próprio. Consumo reaproveita a regra de competência de `/api/budgets`. Um INSERT/SELECT atômico registra os limiares 80/90/100 com ON CONFLICT DO NOTHING, retornando somente os registros vencidos por esta requisição. Consolidar um aviso no maior patamar novo por orçamento. Não atualizar recibos ao editar limites ou reduzir consumo.
+2. Expor somente POST `/api/budgets/alerts` com `{month}`, autenticação sem bootstrap, proteção de mesma origem, parâmetros estritos e família derivada da autorização. GETs existentes continuam sem efeitos de gravação. Valores não são aceitos do cliente para decidir alertas.
+3. Adicionar painel de avisos dispensáveis em Metas mobile/desktop. A ação explícita Verificar alertas registra os eventos atuais; salvar um orçamento também inicia essa verificação dentro do fluxo de gravação. Abrir/consultar Metas não registra alertas automaticamente. Cada novo aviso substitui o anterior do mesmo orçamento. Alterar mês/família limpa avisos transitórios. Privacidade mascara quantias e percentuais, inclusive textos acessíveis.
+4. Validar em testes determinísticos e no D1 local com backup prévio: limiares exatos, saltos, repetição e concorrência, competência importada, edições/exclusões/recategorização, famílias/meses independentes e manutenção de recibos. Testar UI, dispensa, privacidade, teclado e responsividade. Remover só fixtures criadas pela validação e comparar registros anteriores. Executar build, testes e lint.
+
+Sem migração, commit, push, merge ou deploy. Deduplicação assegura no máximo uma resposta ganhadora por orçamento/limiar; uma resposta perdida após confirmação no servidor não é reemitida. Dispensa é local à apresentação, e os recibos persistem. Excluir o orçamento segue o CASCADE da 0009, removendo seus recibos; recriação tem nova identidade.
+
+## Aprimoramento aprovado: acionamento por operações financeiras
+
+1. Acrescentar metadados retrocompatíveis `affectedMonths` às respostas confirmadas de despesas e importações. Na edição, capturar competência anterior e posterior no mesmo batch; nas exclusões, derivar competências das linhas realmente excluídas (incluindo parcelas e despesas movidas de lotes). Preservar categorias de lotes que ainda tenham vínculos com limites.
+2. Criar fila cliente independente, vinculada à família ativa. Acionar somente após sucesso confirmado de criação/edição/exclusão/importação/lote, verificando todos os meses únicos afetados com o endpoint existente. Coalescer operações pendentes sem perder uma mudança durante uma requisição. Falhas não propagam para o fluxo financeiro; GETs não acionam verificações.
+3. Apresentar avisos dispensáveis em uma região global não modal, inclusive fora de Metas, usando a mesma mensagem privada e a deduplicação do servidor. Identificar competência, limpar apresentação obsoleta dos meses alterados e cancelar contexto na troca de família. Preservar o botão manual.
+4. Testar metadados, fila/concorrência/falhas e integração em Aurora/Ipê; validar importação e exclusão de lotes com despesas em competências diferentes. Backup e limpeza apenas das fixtures de teste; build/testes/lint e revisão independente. Sem commit ou publicação.
