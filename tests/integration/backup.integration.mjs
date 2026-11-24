@@ -36,6 +36,8 @@ before(async () => {
     "UPDATE sqlite_sequence SET seq=9000 WHERE name='expenses'",
     "INSERT INTO monthly_budgets(id,household_id,month,category_id,limit_cents) VALUES(71,1,'2026-01',101,123456),(72,2,'2026-01',NULL,200000)",
     "INSERT INTO budget_alert_receipts(id,budget_id,threshold) VALUES(81,71,80),(82,71,90)",
+    "INSERT INTO commitments(id,household_id,kind,description,amount_cents,due_date,category_id) VALUES(91,1,'payable','Conta sintética',99999999999,'2026-01-10',101),(92,2,'receivable','Recebível sintético',1000,'2026-02-10',201)",
+    "INSERT INTO commitment_settlements(id,commitment_id,household_id,kind,idempotency_key,amount_cents,settled_on,income_id) VALUES(95,92,2,'receivable','synthetic-settlement-0001',750,'2026-01-01',9007199254740993)",
   ];
   await source.batch(statements.map(sql => source.prepare(sql)));
 });
@@ -43,13 +45,15 @@ after(async () => { if (mf) await mf.dispose(); });
 
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
-  assert.equal(backup.schemaVersion, 9);
-  assert.equal(Object.keys(backup.counts).length, 12);
+  assert.equal(backup.schemaVersion, 10);
+  assert.equal(Object.keys(backup.counts).length, 14);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
   assert.equal(backup.counts.expenses, 3);
   assert.equal(backup.counts.monthly_budgets,2);
   assert.equal(backup.counts.budget_alert_receipts,2);
+  assert.equal(backup.counts.commitments,2);
+  assert.equal(backup.counts.commitment_settlements,1);
   const text = JSON.stringify(backup);
   assert.match(text, /9007199254740993/);
   assert.match(text, /99999999999/);

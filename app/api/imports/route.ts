@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { getD1, getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
-import { categories, categoryRules, expenses, householdMembers, importBatchCategories, importBatches, incomes, paymentMethods,monthlyBudgets } from "../../../db/schema";
+import { categories, categoryRules, commitments, expenses, householdMembers, importBatchCategories, importBatches, incomes, paymentMethods,monthlyBudgets } from "../../../db/schema";
 import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
@@ -132,6 +132,7 @@ export async function DELETE(request: Request) {
         notExists(db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.householdId, context.householdId), eq(expenses.categoryId, item.categoryId), or(isNull(expenses.importBatchId), ne(expenses.importBatchId, id))))),
         notExists(db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.householdId, context.householdId), eq(incomes.categoryId, item.categoryId)))),
         notExists(db.select({id:monthlyBudgets.id}).from(monthlyBudgets).where(and(eq(monthlyBudgets.householdId,context.householdId),eq(monthlyBudgets.categoryId,item.categoryId)))),
+        notExists(db.select({id:commitments.id}).from(commitments).where(and(eq(commitments.householdId,context.householdId),eq(commitments.categoryId,item.categoryId)))),
       );
       statements.unshift(db.delete(categoryRules).where(and(eq(categoryRules.householdId, context.householdId), eq(categoryRules.categoryId, item.categoryId), unused)));
       statements.push(db.delete(categories).where(and(eq(categories.id, item.categoryId), eq(categories.householdId, context.householdId), unused)));
