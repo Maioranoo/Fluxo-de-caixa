@@ -18,7 +18,7 @@ const SEED=`INSERT INTO households(id,name,slug,allow_income) VALUES(1,'Aurora',
  UPDATE commitments SET canceled_at='2026-11-20 10:00:00' WHERE id=33;
  INSERT INTO commitment_settlements(id,commitment_id,household_id,kind,idempotency_key,amount_cents,settled_on,expense_id,income_id) VALUES(41,31,1,'payable','baixa-aluguel-00001',4000,'2026-11-10',11,NULL),(42,32,1,'receivable','baixa-freela-000001',30000,'2026-11-12',NULL,21);`;
 async function resign(backup){
- for(const t of ['commitments','commitment_settlements','categories'])backup.tableHashes[t]=await backupHash(backup.snapshot.rows[t]);
+ for(const t of Object.keys(backup.snapshot.rows))backup.tableHashes[t]=await backupHash(backup.snapshot.rows[t]);
  const {integrity:unused,...body}=backup;void unused;backup.integrity=await backupHash(body);return backup;
 }
 
@@ -52,13 +52,14 @@ test('backup 10 rejeita compromissos e baixas adulterados mesmo com hashes refei
   ['commitment_settlements',0,'household_id','2'],['commitment_settlements',0,'kind','receivable'],['commitment_settlements',0,'expense_id',null],['commitment_settlements',0,'income_id','21'],
   ['commitment_settlements',0,'amount_cents','10001'],['commitment_settlements',0,'settled_on','2026-13-01'],['commitment_settlements',0,'idempotency_key','curta'],['commitment_settlements',1,'idempotency_key','baixa-aluguel-00001'],
   ['commitment_settlements',0,'commitment_id','999'],['commitment_settlements',0,'expense_id','12'],
+  ['expenses',0,'amount_cents','3999'],['expenses',0,'occurred_at','2026-11-09'],['incomes',0,'amount_cents','1'],['commitment_settlements',1,'settled_on','2026-11-11'],
  ];
  for(const [table,row,column,value]of cases){
   const b=await createBackup(db);b.snapshot.rows[table][row][b.snapshot.columnOrder[table].indexOf(column)]=value;await resign(b);
   await assert.rejects(validateBackup(JSON.stringify(b)),undefined,`${table}.${column}=${value}`);
  }
  const duplicate=await createBackup(db),linkIndex=duplicate.snapshot.columnOrder.commitment_settlements.indexOf('expense_id');
- const copy=[...duplicate.snapshot.rows.commitment_settlements[0]];copy[0]='43';copy[duplicate.snapshot.columnOrder.commitment_settlements.indexOf('idempotency_key')]='outra-chave-unica-01';copy[duplicate.snapshot.columnOrder.commitment_settlements.indexOf('amount_cents')]='1';
+ const copy=[...duplicate.snapshot.rows.commitment_settlements[0]];copy[0]='43';copy[duplicate.snapshot.columnOrder.commitment_settlements.indexOf('idempotency_key')]='outra-chave-unica-01';
  duplicate.snapshot.rows.commitment_settlements.push(copy);assert.equal(copy[linkIndex],'11');duplicate.counts.commitment_settlements=3;await resign(duplicate);
  await assert.rejects(validateBackup(JSON.stringify(duplicate)),/duplicada/);
 });

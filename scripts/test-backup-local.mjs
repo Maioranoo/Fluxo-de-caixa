@@ -14,7 +14,7 @@ const runtimeEnv = {
   TEMP: scratch, TMP: scratch, NODE_ENV: "test", NO_COLOR: "1",
 };
 try {
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--test", "--test-concurrency=1", "tests/integration/backup.integration.mjs", "tests/integration/category-backup-compat.integration.mjs"], { cwd: root, env: runtimeEnv, encoding: "utf8", timeout: 120_000, maxBuffer: 1024 * 1024 });
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--test", "--test-concurrency=1", "tests/integration/backup.integration.mjs", "tests/integration/category-backup-compat.integration.mjs", "tests/integration/commitment-settlements.integration.mjs"], { cwd: root, env: runtimeEnv, encoding: "utf8", timeout: 120_000, maxBuffer: 1024 * 1024 });
   process.stdout.write(result.stdout || ""); process.stderr.write(result.stderr || "");
   process.exitCode = result.status === 0 ? 0 : 1;
 } finally {

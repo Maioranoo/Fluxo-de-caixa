@@ -157,6 +157,9 @@ function validateCommitments(indexed: Map<string, Map<string, Record<string, Cel
     if (parent.household_id !== s.household_id || parent.kind !== s.kind) throw new BackupError("Baixa incompatível com o compromisso.");
     const entry = s.kind === "payable" ? s.expense_id : s.income_id, other = s.kind === "payable" ? s.income_id : s.expense_id;
     if (entry === null || other !== null || !validCents(s.amount_cents) || !validDate(s.settled_on) || !/^[0-9A-Za-z_-]{16,64}$/.test(s.idempotency_key ?? "")) throw new BackupError("Baixa inválida.");
+    // Settlement and its entry are written together and the entry is read-only afterwards.
+    const posted = indexed.get(s.kind === "payable" ? "expenses" : "incomes")!.get(entry)!;
+    if (posted.amount_cents !== s.amount_cents || posted.occurred_at !== s.settled_on) throw new BackupError("Baixa diverge do lançamento gerado.");
     const key = `${s.household_id}:${s.idempotency_key}`, link = `${s.kind}:${entry}`;
     if (keys.has(key) || entries.has(link)) throw new BackupError("Baixa duplicada.");
     keys.add(key); entries.add(link);

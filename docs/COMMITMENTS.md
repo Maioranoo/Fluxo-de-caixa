@@ -1,19 +1,19 @@
 # Contas a pagar e receber — infraestrutura da Fase 4.1
 
-Migração aditiva: `drizzle/0010_commitments.sql`. Nenhuma alteração no front-end. Nenhuma baixa, despesa ou receita é criada nesta etapa.
+Migração aditiva: `drizzle/0010_commitments.sql`. Nenhuma alteração no front-end. A criação de compromissos não gera despesas nem receitas; as baixas estão em [COMMITMENT_SETTLEMENTS.md](COMMITMENT_SETTLEMENTS.md) (Fase 4.2).
 
 ## Regras financeiras
 
 - Compromisso é uma obrigação planejada. Criar uma conta a pagar não cria despesa; criar uma conta a receber não cria receita.
 - Compromissos pendentes não entram em saldo, extrato, relatórios, orçamentos ou alertas: nenhuma dessas consultas lê as tabelas novas.
 - Valores pago/recebido, restante e situação são sempre derivados das baixas; nada disso é armazenado no compromisso.
-- A contabilização acontecerá somente na baixa efetiva (Fase 4.2), gravando no mesmo lote atômico a baixa e exatamente um lançamento.
+- A contabilização acontece somente na baixa efetiva (Fase 4.2), que grava no mesmo lote atômico a baixa e exatamente um lançamento.
 
 ## Persistência
 
 `commitments`: família, tipo (`payable` | `receivable`), descrição (1–160), valor em centavos inteiros (1 a 99.999.999.999), vencimento `AAAA-MM-DD` (2000–2200, data real), categoria opcional, `canceled_at` e timestamps. CHECKs no banco repetem as validações da API.
 
-`commitment_settlements` (preparada, ainda sem API): compromisso, família, tipo, chave idempotente, valor, data da baixa e o lançamento gerado (`expense_id` ou `income_id`).
+`commitment_settlements` (gravada pela API de baixas da Fase 4.2): compromisso, família, tipo, chave idempotente, valor, data da baixa e o lançamento gerado (`expense_id` ou `income_id`).
 
 | Garantia | Mecanismo |
 | --- | --- |
@@ -25,7 +25,7 @@ Migração aditiva: `drizzle/0010_commitments.sql`. Nenhuma alteração no front
 | Excluir o lançamento de uma baixa não a deixa órfã | FK `ON DELETE RESTRICT` para despesas e receitas |
 | Categoria do compromisso não é apagada | FK `ON DELETE RESTRICT` |
 
-Baixas parciais são linhas múltiplas por compromisso. O limite "soma das baixas ≤ valor" não cabe em CHECK; a Fase 4.2 deve aplicá-lo no próprio INSERT…SELECT da baixa (uma instrução atômica). A API desta etapa já impede reduzir o valor abaixo do total baixado, e o backup recusa baixas que excedam o compromisso.
+Baixas parciais são linhas múltiplas por compromisso. O limite "soma das baixas ≤ valor" não cabe em CHECK; a API de baixas o aplica dentro do próprio lote de gravação, e o backup recusa baixas que excedam o compromisso.
 
 ### Situação
 

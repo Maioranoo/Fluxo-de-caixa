@@ -132,7 +132,7 @@ export async function readCommitments(db: CommitmentDatabase, householdId: numbe
   return { today, allowIncome, commitments: page, nextCursor: results.length > query.limit && last ? `${last.dueDate}.${last.id}` : null };
 }
 
-async function readOne(db: CommitmentDatabase, householdId: number, id: number, today: string) {
+export async function readOne(db: CommitmentDatabase, householdId: number, id: number, today: string) {
   const row = await db.prepare(`SELECT *,${statusSql} AS status FROM (${selectSql} WHERE c.id=? AND c.household_id=?)`).bind(id, householdId).first<Row>();
   return row ? present(row, today) : fail("Compromisso não encontrado.", 404);
 }

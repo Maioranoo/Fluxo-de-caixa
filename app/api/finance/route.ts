@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
-import { categories, categoryRules, commitments, expenses, householdMembers, households, importBatches, incomes, paymentMethods, monthlyBudgets } from "../../../db/schema";
+import { categories, categoryRules, commitmentSettlements, commitments, expenses, householdMembers, households, importBatches, incomes, paymentMethods, monthlyBudgets } from "../../../db/schema";
 import { isCategoryKind, isValidDateInput, isValidMonthInput, normalizeCategoryName, normalizeDescription, normalizeImportedDescription, normalizePaymentName, parseInstallments, parseMoneyInput, parsePositiveSafeInteger } from "../../lib/validation";
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
@@ -117,6 +117,7 @@ export async function PATCH(request: Request) {
       if (imported && body.description != null && body.description !== "" && !importedDescription) return invalid("Descrição inválida.");
       if (imported && body.referenceMonth != null && !isValidMonthInput(body.referenceMonth)) return invalid("Mês de referência inválido.");
       if (!id || !currentExpense) return invalid("Gasto inválido.");
+      if (await settlementLinked(db, "expense", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       if (body.categoryId != null && body.categoryId !== "" && (!categoryId || !ownedCategory)) return invalid("Categoria inválida.");
       if (imported && body.paymentMethod != null && body.paymentMethod !== "" && !ownedPayment) return invalid("Pagamento inválido.");
       if (body.occurredAt != null && body.occurredAt !== "" && !isValidDateInput(body.occurredAt)) return invalid("Data inválida.");
@@ -129,7 +130,7 @@ export async function PATCH(request: Request) {
       if (body.person && (typeof body.person !== "string" || !allowedPeople.some(person => person.name === body.person))) return invalid("Selecione um integrante válido.");
       if (!body.person && !imported) return invalid("Selecione um integrante válido.");
       const referenceMonth = imported ? (isValidMonthInput(body.referenceMonth) ? body.referenceMonth as string : currentExpense.referenceMonth) : null;
-      const expenseUpdate = db.update(expenses).set({ amountCents, description: importedDescription, categoryId: ownedCategory?.id ?? null, paymentMethod: ownedPayment?.key ?? null, person: typeof body.person === "string" && body.person ? body.person : null, occurredAt: typeof body.occurredAt === "string" && body.occurredAt ? body.occurredAt : null, referenceMonth }).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).returning();
+      const expenseUpdate = db.update(expenses).set({ amountCents, description: importedDescription, categoryId: ownedCategory?.id ?? null, paymentMethod: ownedPayment?.key ?? null, person: typeof body.person === "string" && body.person ? body.person : null, occurredAt: typeof body.occurredAt === "string" && body.occurredAt ? body.occurredAt : null, referenceMonth }).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements WHERE expense_id=${id})`)).returning();
       const previousCompetence=db.select({referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt}).from(expenses).where(and(eq(expenses.id,id),eq(expenses.householdId,context.householdId))).limit(1);
       const [beforeUpdate,updated]=currentExpense.importBatchId
         ? await db.batch([previousCompetence,expenseUpdate,db.update(importBatches).set(importBatchTotalsValues(currentExpense.importBatchId,context.householdId)).where(and(eq(importBatches.id,currentExpense.importBatchId),eq(importBatches.householdId,context.householdId)))])
@@ -147,12 +148,13 @@ export async function PATCH(request: Request) {
       const [ownedCategory] = categoryId ? await db.select({ id: categories.id, name: categories.name }).from(categories).where(and(eq(categories.id, categoryId), eq(categories.householdId, context.householdId), eq(categories.kind, "income"))).limit(1) : [];
       if (!household?.allowIncome) return Response.json({ error: "Entradas não estão habilitadas para esta família." }, { status: 403 });
       if (!id) return invalid("Entrada inválida.");
+      if (await settlementLinked(db, "income", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       if (!amountCents) return invalid("Informe um valor entre R$ 0,01 e R$ 999.999.999,99, com no máximo dois centavos.");
       if (!description) return invalid("A descrição deve ter entre 1 e 160 caracteres.");
       if (!ownedCategory) return invalid("Selecione uma categoria de entrada válida.");
       if (!isValidDateInput(body.occurredAt)) return invalid("Selecione uma data válida entre 2000 e 2200.");
       if (typeof body.person !== "string" || !allowedPeople.some(person => person.name === body.person)) return invalid("Selecione um integrante válido.");
-      const [income] = await db.update(incomes).set({ amountCents, description, categoryId, person: body.person, occurredAt: body.occurredAt as string }).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId))).returning({ id: incomes.id, amountCents: incomes.amountCents, description: incomes.description, categoryId: incomes.categoryId, person: incomes.person, occurredAt: incomes.occurredAt });
+      const [income] = await db.update(incomes).set({ amountCents, description, categoryId, person: body.person, occurredAt: body.occurredAt as string }).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements WHERE income_id=${id})`)).returning({ id: incomes.id, amountCents: incomes.amountCents, description: incomes.description, categoryId: incomes.categoryId, person: incomes.person, occurredAt: incomes.occurredAt });
       return income ? Response.json({ income: { ...income, category: ownedCategory.name } }) : Response.json({ error: "Entrada não encontrada." }, { status: 404 });
     }
     const id = parsePositiveSafeInteger(body.id);
@@ -198,7 +200,8 @@ export async function DELETE(request: Request) {
     if (type === "expense") {
       const [current] = await db.select({ amountCents: expenses.amountCents, importBatchId: expenses.importBatchId, installmentGroupId: expenses.installmentGroupId }).from(expenses).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).limit(1);
       if (!current) return Response.json({ error: "Gasto não encontrado." }, { status: 404 });
-      const removeExpense = db.delete(expenses).where(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId)).returning({ id: expenses.id,referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt });
+      if (await settlementLinked(db, "expense", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      const removeExpense = db.delete(expenses).where(and(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements s WHERE s.expense_id=${expenses.id})`)).returning({ id: expenses.id,referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt });
       let deleted: { id: number;referenceMonth:string|null;occurredAt:string|null }[];
       if (current.importBatchId) {
         const updateBatch = db.update(importBatches).set(importBatchTotalsValues(current.importBatchId, context.householdId)).where(and(eq(importBatches.id, current.importBatchId), eq(importBatches.householdId, context.householdId)));
@@ -208,7 +211,8 @@ export async function DELETE(request: Request) {
       return deleted.length ? Response.json({ ok: true, deletedIds: deleted.map(item => item.id),affectedMonths:affectedBudgetMonths(deleted) }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
     }
     if (type === "income") {
-      const deleted = await db.delete(incomes).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId))).returning({ id: incomes.id });
+      if (await settlementLinked(db, "income", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      const deleted = await db.delete(incomes).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements s WHERE s.income_id=${incomes.id})`)).returning({ id: incomes.id });
       return deleted.length ? Response.json({ ok: true }) : Response.json({ error: "Entrada não encontrada." }, { status: 404 });
     }
     if (type === "payment") {
@@ -239,4 +243,11 @@ export async function DELETE(request: Request) {
 
 function accessResponse(error: unknown, logger?: ReturnType<typeof observabilityForRequest>["logger"], started = performance.now()) { if (error instanceof InvalidCategoryAppearanceError) return invalid(error.message); if (error instanceof AccessError) return Response.json({ error: error.message }, { status: error.status, headers: error.headers }); if (logger && markErrorObserved(error)) logger.error("unexpected_error", { operation: "finance.request", status: 500, durationMs: performance.now() - started, ...(error instanceof Error ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack } : {}) }); return Response.json({ error: "Não foi possível acessar os dados agora." }, { status: 500 }); }
 function invalid(error: string) { return Response.json({ error }, { status: 400 }); }
+// Entries created by a commitment settlement are read-only here: editing or deleting them would
+// desynchronize the paid/received balance. Corrections require a future auditable reversal.
+const SETTLED_ENTRY = "Este lançamento foi gerado pela baixa de uma conta a pagar ou receber e não pode ser alterado nem excluído por aqui.";
+async function settlementLinked(db: ReturnType<typeof getDb>, type: "expense" | "income", id: number) {
+  const column = type === "expense" ? commitmentSettlements.expenseId : commitmentSettlements.incomeId;
+  return (await db.select({ id: commitmentSettlements.id }).from(commitmentSettlements).where(eq(column, id)).limit(1)).length > 0;
+}
 function addMonths(date: string, offset: number) { const [year, month, day] = date.split("-").map(Number); const first = new Date(Date.UTC(year, month - 1 + offset, 1)); const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate(); return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`; }
