@@ -186,3 +186,18 @@ export const commitmentSettlements = sqliteTable("commitment_settlements", {
   uniqueIndex("idx_settlements_income").on(t.incomeId).where(sql`${t.incomeId} IS NOT NULL`),
   index("idx_settlements_commitment").on(t.commitmentId),
 ]);
+
+// Auditable reversal (drizzle/0011_settlement_reversals.sql): marks a settlement and its entry as no longer effective.
+export const settlementReversals = sqliteTable("settlement_reversals", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  settlementId: integer("settlement_id").notNull().references(() => commitmentSettlements.id, { onDelete: "restrict" }),
+  householdId: integer("household_id").notNull().references(() => households.id),
+  idempotencyKey: text("idempotency_key").notNull(),
+  reason: text("reason").notNull(),
+  reversedBy: text("reversed_by").notNull(),
+  reversedOn: text("reversed_on").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t => [
+  uniqueIndex("idx_reversals_settlement").on(t.settlementId),
+  uniqueIndex("idx_reversals_idempotency").on(t.householdId,t.idempotencyKey),
+]);

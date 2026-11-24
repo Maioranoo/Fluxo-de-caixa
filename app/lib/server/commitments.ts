@@ -1,5 +1,6 @@
 import { AccessError } from "./http-security.ts";
 import { MAX_MONEY_CENTS, isValidDateInput, normalizeDescription } from "../validation.ts";
+import { reversedSettlementSql, validSettlementSql } from "./effective-entries.ts";
 
 export type CommitmentDatabase = { prepare(sql: string): {
   bind(...values: (string | number | null)[]): ReturnType<CommitmentDatabase["prepare"]>;
@@ -14,7 +15,8 @@ export type Commitment = {
   id: number; householdId: number; kind: CommitmentKind; description: string; amountCents: number; dueDate: string;
   categoryId: number | null; categoryName: string | null; iconKey: string | null; colorKey: string | null;
   canceledAt: string | null; createdAt: string; updatedAt: string;
-  settledCents: number; remainingCents: number; settlementCount: number; status: CommitmentStatus; overdue: boolean;
+  /** Valid (non-reversed) settlements only; reversalCount counts the reversed ones kept for audit. */
+  settledCents: number; remainingCents: number; settlementCount: number; reversalCount: number; status: CommitmentStatus; overdue: boolean;
 };
 type Row = Omit<Commitment, "settledCents" | "remainingCents" | "status" | "overdue"> & { settled: string; status: CommitmentStatus };
 
@@ -60,11 +62,13 @@ function exact(value: bigint): number {
 const categoryKindSql = (kind: string) => `CASE ${kind} WHEN 'payable' THEN 'expense' ELSE 'income' END`;
 
 // Settled amounts come only from settlements; no stored balance can drift from the real entries.
-const settledSql = "COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id),0)";
+// Only financially valid settlements count; reversed ones stay in the history but no longer pay anything.
+const settledSql = `COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id AND ${validSettlementSql("s")}),0)`;
 const selectSql = `SELECT c.id,c.household_id AS householdId,c.kind,c.description,c.amount_cents AS amountCents,c.due_date AS dueDate,c.category_id AS categoryId,
     cat.name AS categoryName,cat.icon_key AS iconKey,cat.color_key AS colorKey,c.canceled_at AS canceledAt,c.created_at AS createdAt,c.updated_at AS updatedAt,
     CAST(${settledSql} AS TEXT) AS settled,
-    (SELECT count(*) FROM commitment_settlements s WHERE s.commitment_id=c.id) AS settlementCount
+    (SELECT count(*) FROM commitment_settlements s WHERE s.commitment_id=c.id AND ${validSettlementSql("s")}) AS settlementCount,
+    (SELECT count(*) FROM commitment_settlements s WHERE s.commitment_id=c.id AND ${reversedSettlementSql("s")}) AS reversalCount
   FROM commitments c LEFT JOIN categories cat ON cat.id=c.category_id AND cat.household_id=c.household_id AND cat.kind=${categoryKindSql("c.kind")}`;
 const statusSql = `CASE WHEN canceledAt IS NOT NULL THEN 'canceled' WHEN CAST(settled AS INTEGER)>=amountCents THEN 'settled' WHEN CAST(settled AS INTEGER)>0 THEN 'partial' ELSE 'pending' END`;
 

@@ -1,5 +1,6 @@
 import {decodeStatementCursor,encodeStatementCursor,StatementQueryError,type StatementQuery} from "../statement-query.ts";
 import {ReportPrecisionError} from "./reports-aggregation.ts";
+import {effectiveExpenseSql,effectiveIncomeSql} from "./effective-entries.ts";
 import type {StatementPayload,StatementMovement} from "../statement";
 
 type Value=string|number|null;
@@ -27,10 +28,10 @@ export function statementSql(query:StatementQuery,householdId:number):{sql:strin
   if(query.q){where.push(`${foldedSql("(coalesce(description,'') || ' ' || coalesce(category,'Sem categoria'))")} LIKE ? ESCAPE '\\'`);params.push(`%${normalized(query.q).replace(/[\\%_]/g,"\\$&")}%`);}
   const cte=`WITH source AS (
     SELECT 'expense' kind,1 kindRank,e.id,e.amount_cents amountCents,e.description,e.category_id categoryId,c.name category,e.payment_method paymentMethod,e.person,e.occurred_at occurredAt,e.reference_month referenceMonth,e.import_batch_id importBatchId,e.installment_group_id installmentGroupId,coalesce(e.reference_month,substr(e.occurred_at,1,7),'') competence,coalesce(e.occurred_at,'') sortDate
-    FROM expenses e LEFT JOIN categories c ON c.id=e.category_id AND c.household_id=e.household_id AND c.kind='expense' WHERE e.household_id=?
+    FROM expenses e LEFT JOIN categories c ON c.id=e.category_id AND c.household_id=e.household_id AND c.kind='expense' WHERE e.household_id=? AND ${effectiveExpenseSql("e")}
     UNION ALL
     SELECT 'income',0,i.id,i.amount_cents,i.description,i.category_id,c.name,NULL,i.person,i.occurred_at,NULL,NULL,NULL,substr(i.occurred_at,1,7),i.occurred_at
-    FROM incomes i JOIN households h ON h.id=i.household_id AND h.allow_income=1 LEFT JOIN categories c ON c.id=i.category_id AND c.household_id=i.household_id AND c.kind='income' WHERE i.household_id=?
+    FROM incomes i JOIN households h ON h.id=i.household_id AND h.allow_income=1 LEFT JOIN categories c ON c.id=i.category_id AND c.household_id=i.household_id AND c.kind='income' WHERE i.household_id=? AND ${effectiveIncomeSql("i")}
   ), filtered AS (SELECT * FROM source ${where.length?`WHERE ${where.join(" AND ")}`:""}) `;
   const cursor=query.cursor?decodeStatementCursor(query.cursor):null;
   const after=cursor?.after;

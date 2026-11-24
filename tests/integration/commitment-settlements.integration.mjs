@@ -86,7 +86,7 @@ test('D1: baixas concorrentes com cancelamento e entre famílias permanecem cons
  assert.equal(received.filter(r=>r.ok).length,3);assert.equal((await db.prepare('SELECT COALESCE(SUM(amount_cents),0) n FROM incomes WHERE household_id=1').first()).n,9000);
 });
 
-test('D1: integridade final, orçamentos/alertas refletem pagamentos e backup 10 restaura as baixas',async()=>{
+test('D1: integridade final, orçamentos/alertas refletem pagamentos e backup 11 restaura as baixas',async()=>{
  const orphans=await db.prepare(`SELECT
    (SELECT count(*) FROM expenses e WHERE NOT EXISTS(SELECT 1 FROM commitment_settlements s WHERE s.expense_id=e.id)) expenses,
    (SELECT count(*) FROM incomes i WHERE NOT EXISTS(SELECT 1 FROM commitment_settlements s WHERE s.income_id=i.id)) incomes,
@@ -96,7 +96,7 @@ test('D1: integridade final, orçamentos/alertas refletem pagamentos e backup 10
  const consumed=(await db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM expenses WHERE household_id=1 AND category_id=101 AND substr(occurred_at,1,7)='2026-11'").first()).n;
  assert.equal((await readBudgets(db,1,'2026-11')).budgets[0].consumedCents,consumed);
  const alerts=await registerBudgetAlerts(db,1,'2026-11');assert.ok(Array.isArray(alerts.alerts));
- const backup=await createBackup(db);assert.equal(backup.schemaVersion,10);assert.equal(backup.counts.commitment_settlements,(await counts()).settlements);assert.equal(backup.counts.expenses,(await counts()).expenses);
+ const backup=await createBackup(db);assert.equal(backup.schemaVersion,11);assert.equal(backup.counts.commitment_settlements,(await counts()).settlements);assert.equal(backup.counts.expenses,(await counts()).expenses);
  assert.equal((await restoreIntoEmptyLocalDatabase(target,JSON.stringify(backup))).verified,true);
  assert.deepEqual((await createBackup(target)).snapshot,backup.snapshot);
 });

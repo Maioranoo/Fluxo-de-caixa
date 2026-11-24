@@ -3,16 +3,16 @@ import * as schema from "../../../db/schema.ts";
 import { parseCategoryAppearance } from "../category-appearance.ts";
 
 // Explicit registry: never silently omit a new application table.
-const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits, schema.monthlyBudgets, schema.budgetAlertReceipts, schema.commitments, schema.commitmentSettlements];
+const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits, schema.monthlyBudgets, schema.budgetAlertReceipts, schema.commitments, schema.commitmentSettlements, schema.settlementReversals];
 export const BACKUP_TABLES = tables.map(table => {
   const config = getTableConfig(table);
   return { name: config.name, columns: config.columns.map(c => ({ name: c.name, integer: c.getSQLType() === "integer", required: c.notNull })) };
 });
-type BackupSchemaVersion = 7 | 8 | 9 | 10;
-export const BACKUP_SCHEMA_VERSION = 10 as const;
-const BACKUP_SCHEMA_VERSIONS: readonly BackupSchemaVersion[] = [7,8,9,10];
+type BackupSchemaVersion = 7 | 8 | 9 | 10 | 11;
+export const BACKUP_SCHEMA_VERSION = 11 as const;
+const BACKUP_SCHEMA_VERSIONS: readonly BackupSchemaVersion[] = [7,8,9,10,11];
 // Additive tables per schema version; older backups simply have no rows for them.
-const tablesSince: Record<string, BackupSchemaVersion> = { monthly_budgets: 9, budget_alert_receipts: 9, commitments: 10, commitment_settlements: 10 };
+const tablesSince: Record<string, BackupSchemaVersion> = { monthly_budgets: 9, budget_alert_receipts: 9, commitments: 10, commitment_settlements: 10, settlement_reversals: 11 };
 const includesTable = (version: BackupSchemaVersion, name: string) => version >= (tablesSince[name] ?? 7);
 const tablesForVersion = (version: BackupSchemaVersion) => BACKUP_TABLES.filter(table=>includesTable(version,table.name)).map(table => version === 7 && table.name === "categories"
   ? { ...table, columns: table.columns.filter(column => column.name !== "icon_key" && column.name !== "color_key") }
@@ -109,6 +109,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = BAC
     ["incomes", "household_id", "households"], ["incomes", "category_id", "categories"],
     ...(version>=9 ? [["monthly_budgets","household_id","households"],["monthly_budgets","category_id","categories"],["budget_alert_receipts","budget_id","monthly_budgets"]] as [string,string,string][] : []),
     ...(version>=10 ? [["commitments","household_id","households"],["commitments","category_id","categories"],["commitment_settlements","commitment_id","commitments"],["commitment_settlements","household_id","households"],["commitment_settlements","expense_id","expenses"],["commitment_settlements","income_id","incomes"]] as [string,string,string][] : []),
+    ...(version>=11 ? [["settlement_reversals","settlement_id","commitment_settlements"],["settlement_reversals","household_id","households"]] as [string,string,string][] : []),
   ];
   for (const [table, column, parent] of refs) for (const record of indexed.get(table)!.values()) {
     if (record[column] === null) continue;
@@ -133,7 +134,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = BAC
       receipts.add(key);
     }
   }
-  if (version>=10) validateCommitments(indexed);
+  if (version>=10) validateCommitments(indexed, version);
   const sequences = new Set<string>();
   for (const pair of snapshot.sequences) {
     if (pair.length !== 2 || !BACKUP_TABLES.some(t => t.name === pair[0]) || sequences.has(pair[0]!) || !/^\d+$/.test(pair[1] ?? "") || BigInt(pair[1]!) >= 2n ** 63n) throw new BackupError("Sequência inválida.");
@@ -145,7 +146,18 @@ const DATE = /^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const validDate = (value: Cell) => value !== null && DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value;
 const validCents = (value: Cell) => value !== null && BigInt(value) >= 1n && BigInt(value) <= 99999999999n;
 // Same rules as drizzle/0010_commitments.sql, re-checked because hashes alone can be recomputed.
-function validateCommitments(indexed: Map<string, Map<string, Record<string, Cell>>>) {
+function validateCommitments(indexed: Map<string, Map<string, Record<string, Cell>>>, version: BackupSchemaVersion) {
+  // Schema 11: reversed settlements stay in the history but no longer count toward the commitment amount.
+  const reversals = version >= 11 ? indexed.get("settlement_reversals")! : new Map<string, Record<string, Cell>>();
+  const reversedSettlements = new Set<string>(), reversalKeys = new Set<string>();
+  for (const r of reversals.values()) {
+    const s = indexed.get("commitment_settlements")!.get(r.settlement_id!)!;
+    if (s.household_id !== r.household_id) throw new BackupError("Estorno incompatível com a baixa.");
+    if (!r.reason?.trim() || r.reason.trim().length < 3 || r.reason.trim().length > 300 || !r.reversed_by?.trim() || r.reversed_by.trim().length > 80 || !validDate(r.reversed_on) || !/^[0-9A-Za-z_-]{16,64}$/.test(r.idempotency_key ?? "")) throw new BackupError("Estorno inválido.");
+    const key = `${r.household_id}:${r.idempotency_key}`;
+    if (reversedSettlements.has(r.settlement_id!) || reversalKeys.has(key)) throw new BackupError("Estorno duplicado.");
+    reversedSettlements.add(r.settlement_id!); reversalKeys.add(key);
+  }
   const categories = indexed.get("categories")!, commitments = indexed.get("commitments")!;
   for (const c of commitments.values()) {
     if (!["payable","receivable"].includes(c.kind!) || !c.description?.trim() || c.description.trim().length > 160 || !validCents(c.amount_cents) || !validDate(c.due_date)) throw new BackupError("Compromisso inválido.");
@@ -163,6 +175,7 @@ function validateCommitments(indexed: Map<string, Map<string, Record<string, Cel
     const key = `${s.household_id}:${s.idempotency_key}`, link = `${s.kind}:${entry}`;
     if (keys.has(key) || entries.has(link)) throw new BackupError("Baixa duplicada.");
     keys.add(key); entries.add(link);
+    if (reversedSettlements.has(s.id!)) continue;
     const total = (settled.get(s.commitment_id!) ?? 0n) + BigInt(s.amount_cents!);
     if (total > BigInt(parent.amount_cents!)) throw new BackupError("Baixas excedem o valor do compromisso.");
     settled.set(s.commitment_id!, total);

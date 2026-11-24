@@ -38,6 +38,7 @@ before(async () => {
     "INSERT INTO budget_alert_receipts(id,budget_id,threshold) VALUES(81,71,80),(82,71,90)",
     "INSERT INTO commitments(id,household_id,kind,description,amount_cents,due_date,category_id) VALUES(91,1,'payable','Conta sintética',99999999999,'2026-01-10',101),(92,2,'receivable','Recebível sintético',1000,'2026-02-10',201)",
     "INSERT INTO commitment_settlements(id,commitment_id,household_id,kind,idempotency_key,amount_cents,settled_on,income_id) VALUES(95,92,2,'receivable','synthetic-settlement-0001',750,'2026-01-01',9007199254740993)",
+    "INSERT INTO settlement_reversals(id,settlement_id,household_id,idempotency_key,reason,reversed_by,reversed_on) VALUES(97,95,2,'synthetic-reversal-00001','Estorno sintético','Pessoa B','2026-01-02')",
   ];
   await source.batch(statements.map(sql => source.prepare(sql)));
 });
@@ -45,8 +46,8 @@ after(async () => { if (mf) await mf.dispose(); });
 
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
-  assert.equal(backup.schemaVersion, 10);
-  assert.equal(Object.keys(backup.counts).length, 14);
+  assert.equal(backup.schemaVersion, 11);
+  assert.equal(Object.keys(backup.counts).length, 15);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
   assert.equal(backup.counts.expenses, 3);
@@ -54,6 +55,7 @@ test("D1: snapshot includes every application table, both families, hidden incom
   assert.equal(backup.counts.budget_alert_receipts,2);
   assert.equal(backup.counts.commitments,2);
   assert.equal(backup.counts.commitment_settlements,1);
+  assert.equal(backup.counts.settlement_reversals,1);
   const text = JSON.stringify(backup);
   assert.match(text, /9007199254740993/);
   assert.match(text, /99999999999/);

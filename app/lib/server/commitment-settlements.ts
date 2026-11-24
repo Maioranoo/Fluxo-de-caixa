@@ -1,8 +1,10 @@
 import { AccessError } from "./http-security.ts";
 import { MAX_MONEY_CENTS, isValidDateInput } from "../validation.ts";
 import { commitmentToday, readOne, type CommitmentDatabase, type CommitmentKind } from "./commitments.ts";
+import { validSettlementSql } from "./effective-entries.ts";
 
 type Statement = ReturnType<CommitmentDatabase["prepare"]>;
+export type { SettlementRow };
 export type SettlementDatabase = CommitmentDatabase & { batch(statements: Statement[]): Promise<{ results: unknown[] }[]> };
 export type Settlement = {
   id: number; commitmentId: number; kind: CommitmentKind; amountCents: number; settledOn: string;
@@ -10,8 +12,10 @@ export type Settlement = {
   /** Visible only to the owning family; lets a client resolve an operation whose response was lost. */
   idempotencyKey: string;
   entry: { type: "expense" | "income"; id: number; amountCents: number; occurredAt: string; categoryId: number | null; paymentMethod: string | null; person: string };
+  /** Audit record when this settlement was reversed; the settlement and its entry are kept but no longer effective. */
+  reversal: { id: number; reason: string; reversedBy: string; reversedOn: string; createdAt: string } | null;
 };
-type SettlementRow = Omit<Settlement, "entry"> & { entryId: number; entryAmountCents: number; entryOccurredAt: string; entryCategoryId: number | null; entryPaymentMethod: string | null; entryPerson: string };
+type SettlementRow = Omit<Settlement, "entry" | "reversal"> & { reversalId: number | null; reversalReason: string | null; reversalBy: string | null; reversalOn: string | null; reversalCreatedAt: string | null; entryId: number; entryAmountCents: number; entryOccurredAt: string; entryCategoryId: number | null; entryPaymentMethod: string | null; entryPerson: string };
 
 const RECEIVABLES_DISABLED = "Contas a receber não estão habilitadas para esta família.";
 const fail = (message: string, status = 400): never => { throw new AccessError(message, status); };
@@ -36,7 +40,7 @@ function parse(body: Record<string, unknown>, today: string): Input {
 function guard(kind: CommitmentKind, input: Input, householdId: number) {
   const entryCategory = kind === "payable" ? "expense" : "income";
   const sql = `c.id=? AND c.household_id=? AND c.kind=? AND c.canceled_at IS NULL
-    AND ? <= c.amount_cents - COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id),0)
+    AND ? <= c.amount_cents - COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id AND ${validSettlementSql("s")}),0)
     AND NOT EXISTS(SELECT 1 FROM commitment_settlements s WHERE s.household_id=c.household_id AND s.idempotency_key=?)
     AND EXISTS(SELECT 1 FROM household_members m WHERE m.household_id=c.household_id AND m.display_name=?)
     AND (c.category_id IS NULL OR ? IS NULL)
@@ -49,13 +53,15 @@ function guard(kind: CommitmentKind, input: Input, householdId: number) {
   return { sql, params };
 }
 
-const settlementColumns = `s.id,s.commitment_id AS commitmentId,s.kind,s.amount_cents AS amountCents,s.settled_on AS settledOn,s.expense_id AS expenseId,s.income_id AS incomeId,s.created_at AS createdAt,s.idempotency_key AS idempotencyKey,
+export const settlementColumns = `s.id,s.commitment_id AS commitmentId,s.kind,s.amount_cents AS amountCents,s.settled_on AS settledOn,s.expense_id AS expenseId,s.income_id AS incomeId,s.created_at AS createdAt,s.idempotency_key AS idempotencyKey,
   COALESCE(e.id,i.id) AS entryId,COALESCE(e.amount_cents,i.amount_cents) AS entryAmountCents,COALESCE(e.occurred_at,i.occurred_at) AS entryOccurredAt,
-  COALESCE(e.category_id,i.category_id) AS entryCategoryId,e.payment_method AS entryPaymentMethod,COALESCE(e.person,i.person) AS entryPerson`;
-const settlementFrom = "commitment_settlements s LEFT JOIN expenses e ON e.id=s.expense_id LEFT JOIN incomes i ON i.id=s.income_id";
-function present(row: SettlementRow): Settlement {
-  const { entryId, entryAmountCents, entryOccurredAt, entryCategoryId, entryPaymentMethod, entryPerson, ...settlement } = row;
-  return { ...settlement, entry: { type: row.kind === "payable" ? "expense" : "income", id: entryId, amountCents: entryAmountCents, occurredAt: entryOccurredAt, categoryId: entryCategoryId, paymentMethod: entryPaymentMethod, person: entryPerson } };
+  COALESCE(e.category_id,i.category_id) AS entryCategoryId,e.payment_method AS entryPaymentMethod,COALESCE(e.person,i.person) AS entryPerson,
+  rvs.id AS reversalId,rvs.reason AS reversalReason,rvs.reversed_by AS reversalBy,rvs.reversed_on AS reversalOn,rvs.created_at AS reversalCreatedAt`;
+export const settlementFrom = "commitment_settlements s LEFT JOIN expenses e ON e.id=s.expense_id LEFT JOIN incomes i ON i.id=s.income_id LEFT JOIN settlement_reversals rvs ON rvs.settlement_id=s.id";
+export function present(row: SettlementRow): Settlement {
+  const { entryId, entryAmountCents, entryOccurredAt, entryCategoryId, entryPaymentMethod, entryPerson, reversalId, reversalReason, reversalBy, reversalOn, reversalCreatedAt, ...settlement } = row;
+  const reversal = reversalId === null ? null : { id: reversalId, reason: reversalReason!, reversedBy: reversalBy!, reversedOn: reversalOn!, createdAt: reversalCreatedAt! };
+  return { ...settlement, reversal, entry: { type: row.kind === "payable" ? "expense" : "income", id: entryId, amountCents: entryAmountCents, occurredAt: entryOccurredAt, categoryId: entryCategoryId, paymentMethod: entryPaymentMethod, person: entryPerson } };
 }
 
 /**
@@ -86,7 +92,7 @@ export async function settleCommitment(db: SettlementDatabase, householdId: numb
     .bind(input.idempotencyKey, input.amountCents, input.settledOn, ...g.params, input.amountCents, input.settledOn);
   // Defense in depth: any violated invariant raises an error and rolls the WHOLE batch back.
   const invariant = db.prepare(`SELECT CASE WHEN
-      (SELECT COALESCE(SUM(amount_cents),0) FROM commitment_settlements WHERE commitment_id=?) <= (SELECT amount_cents FROM commitments WHERE id=?)
+      (SELECT COALESCE(SUM(vs.amount_cents),0) FROM commitment_settlements vs WHERE vs.commitment_id=? AND ${validSettlementSql("vs")}) <= (SELECT amount_cents FROM commitments WHERE id=?)
       AND NOT EXISTS(SELECT 1 FROM ${settlementFrom} WHERE s.commitment_id=? AND (COALESCE(e.amount_cents,i.amount_cents) IS NOT s.amount_cents OR COALESCE(e.occurred_at,i.occurred_at) IS NOT s.settled_on OR COALESCE(e.household_id,i.household_id) IS NOT s.household_id))
     THEN 1 ELSE json('invariante de baixa violada') END AS ok`).bind(input.commitmentId, input.commitmentId, input.commitmentId);
   const results = await db.batch([entry, settlement, invariant]);
@@ -116,7 +122,7 @@ async function respond(db: SettlementDatabase, householdId: number, settlementId
 /** Explains a refused settlement. The guarded batch above already decided atomically. */
 async function diagnose(db: SettlementDatabase, householdId: number, kind: CommitmentKind, input: Input): Promise<never> {
   const c = await db.prepare(`SELECT c.canceled_at AS canceledAt,c.amount_cents AS amountCents,c.category_id AS categoryId,h.allow_income AS allowIncome,
-      CAST(COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id),0) AS TEXT) AS settled
+      CAST(COALESCE((SELECT SUM(s.amount_cents) FROM commitment_settlements s WHERE s.commitment_id=c.id AND ${validSettlementSql("s")}),0) AS TEXT) AS settled
     FROM commitments c JOIN households h ON h.id=c.household_id WHERE c.id=? AND c.household_id=?`).bind(input.commitmentId, householdId)
     .first<{ canceledAt: string | null; amountCents: number; categoryId: number | null; allowIncome: number; settled: string }>();
   if (!c) return fail("Compromisso não encontrado.", 404);

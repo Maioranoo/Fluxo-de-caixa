@@ -11,6 +11,8 @@ export type CommitmentSummary = { total: number; openCount: number; openRemainin
 export type CommitmentList = { today: string; allowIncome: boolean; commitments: Commitment[]; nextCursor: string | null; summary: Partial<Record<CommitmentKind, CommitmentSummary>> };
 export type Settlement = {
   id: number; commitmentId: number; kind: CommitmentKind; amountCents: number; settledOn: string; expenseId: number | null; incomeId: number | null; createdAt: string; idempotencyKey?: string;
+  /** Present when the settlement was reversed: it stays in the history but no longer counts. */
+  reversal?: { id: number; reason: string; reversedBy: string; reversedOn: string; createdAt: string } | null;
   entry: { type: "expense" | "income"; id: number; amountCents: number; occurredAt: string; categoryId: number | null; paymentMethod: string | null; person: string };
 };
 export type CommitmentStatusFilter = "all" | "open" | "overdue" | "pending" | "partial" | "settled" | "canceled";
@@ -39,13 +41,16 @@ export function isSettlement(value: unknown, commitment: Pick<Commitment, "id" |
   const s = value as Settlement;
   return isInt(s.id, 1) && s.commitmentId === commitment.id && s.kind === commitment.kind && isInt(s.amountCents, 1) && isDate(s.settledOn)
     && Boolean(s.entry) && s.entry.type === (s.kind === "payable" ? "expense" : "income") && isInt(s.entry.id, 1) && s.entry.amountCents === s.amountCents
-    && (s.kind === "payable" ? s.expenseId === s.entry.id && s.incomeId === null : s.incomeId === s.entry.id && s.expenseId === null);
+    && (s.kind === "payable" ? s.expenseId === s.entry.id && s.incomeId === null : s.incomeId === s.entry.id && s.expenseId === null)
+    && (s.reversal == null || (isInt(s.reversal.id, 1) && typeof s.reversal.reason === "string" && isDate(s.reversal.reversedOn)));
 }
 export function isSettlementHistory(value: unknown, householdId: string, id: number): value is { commitment: Commitment; settlements: Settlement[] } {
   if (!value || typeof value !== "object") return false;
   const v = value as { commitment: Commitment; settlements: Settlement[] };
   return isCommitment(v.commitment, householdId) && v.commitment.id === id && Array.isArray(v.settlements) && v.settlements.every(s => isSettlement(s, v.commitment))
-    && v.settlements.length === v.commitment.settlementCount && v.settlements.reduce((sum, s) => sum + s.amountCents, 0) === v.commitment.settledCents;
+    // Totals come from valid settlements only; reversed ones are kept for audit.
+    && v.settlements.filter(s => !s.reversal).length === v.commitment.settlementCount
+    && v.settlements.filter(s => !s.reversal).reduce((sum, s) => sum + s.amountCents, 0) === v.commitment.settledCents;
 }
 
 export function commitmentQuery(filters: CommitmentFilters, today: string, cursor?: string | null) {
