@@ -34,7 +34,7 @@ export function BudgetCard({budget,onEdit,hidden=false}:{budget:MonthlyBudget;on
   </button>;
 }
 
-function BudgetDialogSupport({titleId}:{titleId:string}) {
+export function BudgetDialogSupport({titleId}:{titleId:string}) {
   useEffect(()=>{
     const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
     const dialog=document.getElementById(titleId)?.closest<HTMLElement>("[role=dialog]"),backdrop=dialog?.closest(".modal-backdrop"),overflow=document.body.style.overflow;

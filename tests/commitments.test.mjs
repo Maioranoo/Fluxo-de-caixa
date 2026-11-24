@@ -163,3 +163,19 @@ test('criar, editar, cancelar e excluir compromissos não altera lançamentos, s
  assert.deepEqual((await registerBudgetAlerts(db,1,'2026-11')).alerts.map(a=>[a.threshold,a.consumedCents]),[[80,8000]]);
  assert.deepEqual((await registerBudgetAlerts(db,2,'2026-11')).alerts,[]);
 });
+
+test('resumo cobre todo o conjunto filtrado (não só a página) usando saldos restantes, não valores originais',async()=>{
+ const {db,sqlite}=fixture();
+ const a=await create(db,1,{description:'Vencida parcial',amountCents:10000,dueDate:'2026-11-01'}),b=await create(db,1,{description:'Futura',amountCents:5000,dueDate:'2026-12-01'});
+ const c=await create(db,1,{description:'Quitada',amountCents:3000,dueDate:'2026-11-10'}),d=await create(db,1,{description:'Cancelada',amountCents:7000,dueDate:'2026-11-12'});
+ await create(db,1,{kind:'receivable',description:'A receber',amountCents:20000,dueDate:'2026-11-20',categoryId:110});
+ sqlite.exec("INSERT INTO expenses(id,household_id,amount_cents,occurred_at) VALUES(90,1,4000,'2026-11-05'),(91,1,3000,'2026-11-10')");
+ settle(sqlite,a.id,4000,'resumo-parcial-00001',90);settle(sqlite,c.id,3000,'resumo-quitada-00001',91);await updateCommitment(db,1,{id:d.id,canceled:true},TODAY);
+ const page=await list(db,1,'kind=payable&limit=1');assert.equal(page.commitments.length,1);assert.ok(page.nextCursor);
+ assert.deepEqual(page.summary.payable,{total:4,openCount:2,openRemainingCents:11000,overdueCount:1,overdueRemainingCents:6000,partialCount:1,pendingCount:1,settledCount:1,canceledCount:1});
+ assert.equal(page.summary.receivable.total,0,'filtro de tipo respeitado');
+ const all=await list(db,1);assert.equal(all.summary.receivable.openRemainingCents,20000);assert.equal(all.summary.receivable.overdueCount,1,'vence em 20/11, antes de hoje');assert.equal(all.summary.receivable.overdueRemainingCents,20000);
+ assert.deepEqual((await list(db,1,'status=overdue')).summary.payable.openRemainingCents,6000);
+ assert.equal((await list(db,1,'dueFrom=2026-12-01')).summary.payable.openRemainingCents,5000);void b;
+ sqlite.exec('UPDATE households SET allow_income=0 WHERE id=1');assert.deepEqual(Object.keys((await list(db,1)).summary),['payable'],'sem entradas, o resumo omite recebíveis');
+});

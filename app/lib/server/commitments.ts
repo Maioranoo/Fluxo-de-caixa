@@ -18,6 +18,7 @@ export type Commitment = {
 };
 type Row = Omit<Commitment, "settledCents" | "remainingCents" | "status" | "overdue"> & { settled: string; status: CommitmentStatus };
 
+export type CommitmentSummary = { total: number; openCount: number; openRemainingCents: number; overdueCount: number; overdueRemainingCents: number; partialCount: number; pendingCount: number; settledCount: number; canceledCount: number };
 export const COMMITMENT_PAGE_DEFAULT = 50;
 export const COMMITMENT_PAGE_MAX = 100;
 const RECEIVABLES_DISABLED = "Contas a receber não estão habilitadas para esta família.";
@@ -129,7 +130,24 @@ export async function readCommitments(db: CommitmentDatabase, householdId: numbe
       query.cursor?.dueDate ?? null, query.cursor?.dueDate ?? null, query.cursor?.dueDate ?? null, query.cursor?.id ?? null, ...statusValues, query.limit + 1)
     .all<Row>();
   const page = results.slice(0, query.limit).map(row => present(row, today)), last = page.at(-1);
-  return { today, allowIncome, commitments: page, nextCursor: results.length > query.limit && last ? `${last.dueDate}.${last.id}` : null };
+  // Totals cover the WHOLE filtered set (never just the loaded page) and use remaining balances, not original amounts.
+  const { results: groups } = await db.prepare(`SELECT kind,count(*) AS total,
+      sum(status IN ('pending','partial')) AS openCount,
+      CAST(COALESCE(sum(CASE WHEN status IN ('pending','partial') THEN amountCents-CAST(settled AS INTEGER) END),0) AS TEXT) AS openRemaining,
+      sum(status IN ('pending','partial') AND dueDate<?) AS overdueCount,
+      CAST(COALESCE(sum(CASE WHEN status IN ('pending','partial') AND dueDate<? THEN amountCents-CAST(settled AS INTEGER) END),0) AS TEXT) AS overdueRemaining,
+      sum(status='partial') AS partialCount,sum(status='pending') AS pendingCount,sum(status='settled') AS settledCount,sum(status='canceled') AS canceledCount
+    FROM (SELECT *,${statusSql} AS status FROM (${selectSql}
+      WHERE c.household_id=? AND (c.kind='payable' OR ?=1) AND (? IS NULL OR c.kind=?) AND (? IS NULL OR c.due_date>=?) AND (? IS NULL OR c.due_date<=?)))
+    WHERE ${status} GROUP BY kind`)
+    .bind(today, today, householdId, allowIncome ? 1 : 0, query.kind, query.kind, query.dueFrom, query.dueFrom, query.dueTo, query.dueTo, ...statusValues)
+    .all<{ kind: CommitmentKind; total: number; openCount: number; openRemaining: string; overdueCount: number; overdueRemaining: string; partialCount: number; pendingCount: number; settledCount: number; canceledCount: number }>();
+  const summary = Object.fromEntries((["payable","receivable"] as const).filter(kind => kind === "payable" || allowIncome).map(kind => {
+    const g = groups.find(row => row.kind === kind);
+    return [kind, { total: g?.total ?? 0, openCount: g?.openCount ?? 0, openRemainingCents: exact(BigInt(g?.openRemaining ?? "0")), overdueCount: g?.overdueCount ?? 0,
+      overdueRemainingCents: exact(BigInt(g?.overdueRemaining ?? "0")), partialCount: g?.partialCount ?? 0, pendingCount: g?.pendingCount ?? 0, settledCount: g?.settledCount ?? 0, canceledCount: g?.canceledCount ?? 0 }];
+  })) as Partial<Record<CommitmentKind, CommitmentSummary>>;
+  return { today, allowIncome, commitments: page, nextCursor: results.length > query.limit && last ? `${last.dueDate}.${last.id}` : null, summary };
 }
 
 export async function readOne(db: CommitmentDatabase, householdId: number, id: number, today: string) {

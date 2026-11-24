@@ -1,9 +1,10 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter" | "alert";
+export type IconName = "home" | "plus" | "expenses" | "income" | "categories" | "report" | "settings" | "more" | "calendar" | "edit" | "trash" | "close" | "check" | "wallet" | "arrowUp" | "arrowDown" | "retry" | "users" | "lock" | "filter" | "alert" | "bills";
 
 const paths: Record<IconName, React.ReactNode> = {
   alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></>,
+  bills: <><path d="M11 20H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M15 3v4M7 3v4M3 10h16"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4 1"/></>,
   home: <><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   expenses: <><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 15 3 3m0-3-3 3"/></>,

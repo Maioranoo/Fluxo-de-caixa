@@ -7,6 +7,8 @@ export type SettlementDatabase = CommitmentDatabase & { batch(statements: Statem
 export type Settlement = {
   id: number; commitmentId: number; kind: CommitmentKind; amountCents: number; settledOn: string;
   expenseId: number | null; incomeId: number | null; createdAt: string;
+  /** Visible only to the owning family; lets a client resolve an operation whose response was lost. */
+  idempotencyKey: string;
   entry: { type: "expense" | "income"; id: number; amountCents: number; occurredAt: string; categoryId: number | null; paymentMethod: string | null; person: string };
 };
 type SettlementRow = Omit<Settlement, "entry"> & { entryId: number; entryAmountCents: number; entryOccurredAt: string; entryCategoryId: number | null; entryPaymentMethod: string | null; entryPerson: string };
@@ -47,7 +49,7 @@ function guard(kind: CommitmentKind, input: Input, householdId: number) {
   return { sql, params };
 }
 
-const settlementColumns = `s.id,s.commitment_id AS commitmentId,s.kind,s.amount_cents AS amountCents,s.settled_on AS settledOn,s.expense_id AS expenseId,s.income_id AS incomeId,s.created_at AS createdAt,
+const settlementColumns = `s.id,s.commitment_id AS commitmentId,s.kind,s.amount_cents AS amountCents,s.settled_on AS settledOn,s.expense_id AS expenseId,s.income_id AS incomeId,s.created_at AS createdAt,s.idempotency_key AS idempotencyKey,
   COALESCE(e.id,i.id) AS entryId,COALESCE(e.amount_cents,i.amount_cents) AS entryAmountCents,COALESCE(e.occurred_at,i.occurred_at) AS entryOccurredAt,
   COALESCE(e.category_id,i.category_id) AS entryCategoryId,e.payment_method AS entryPaymentMethod,COALESCE(e.person,i.person) AS entryPerson`;
 const settlementFrom = "commitment_settlements s LEFT JOIN expenses e ON e.id=s.expense_id LEFT JOIN incomes i ON i.id=s.income_id";
