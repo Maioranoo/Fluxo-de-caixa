@@ -6,6 +6,8 @@ export type Commitment = {
   categoryId: number | null; categoryName: string | null; iconKey: string | null; colorKey: string | null;
   canceledAt: string | null; createdAt: string; updatedAt: string;
   settledCents: number; remainingCents: number; settlementCount: number; status: CommitmentStatus; overdue: boolean;
+  /** Reversed settlements kept for audit (Phase 4.4.1); absent in older responses. */
+  reversalCount?: number;
 };
 export type CommitmentSummary = { total: number; openCount: number; openRemainingCents: number; overdueCount: number; overdueRemainingCents: number; partialCount: number; pendingCount: number; settledCount: number; canceledCount: number };
 export type CommitmentList = { today: string; allowIncome: boolean; commitments: Commitment[]; nextCursor: string | null; summary: Partial<Record<CommitmentKind, CommitmentSummary>> };
@@ -93,7 +95,9 @@ export function statusTone(c: Pick<Commitment, "status" | "overdue">) { return c
 /** Which actions the backend allows; the UI never offers anything else. */
 export function commitmentActions(c: Commitment, allowIncome: boolean) {
   const open = c.status === "pending" || c.status === "partial", usable = c.kind === "payable" || allowIncome;
-  return { settle: usable && open && c.remainingCents > 0, edit: usable, cancel: usable && open, reopen: usable && c.status === "canceled" && c.remainingCents > 0, remove: usable && c.settlementCount === 0 };
+  return { settle: usable && open && c.remainingCents > 0, edit: usable, cancel: usable && open, reopen: usable && c.status === "canceled" && c.remainingCents > 0,
+    // Any settlement history (even reversed) keeps the commitment: the backend refuses deletion.
+    remove: usable && c.settlementCount === 0 && (c.reversalCount ?? 0) === 0 };
 }
 
 /** Integer-cents preview; null when the amount is invalid or exceeds the server's remaining balance. */
@@ -164,3 +168,72 @@ export function resolvesPending(outcome: SettlementOutcome, wasPending: boolean)
   if (outcome.kind !== "rejected") return false;
   return !wasPending || outcome.status === 404;
 }
+
+/* ---------- Reversals (Phase 4.4.2) ---------- */
+
+export type Reversal = { id: number; reason: string; reversedBy: string; reversedOn: string; createdAt: string };
+export const REVERSAL_REASON_MIN = 3, REVERSAL_REASON_MAX = 300;
+/** Same normalization the server applies (trim + collapse whitespace); length limits from the API contract. */
+export function normalizeReversalReason(value: string) { return value.normalize("NFC").trim().replace(/\s+/g, " "); }
+export function reversalReasonError(value: string) {
+  const reason = normalizeReversalReason(value);
+  if (reason.length < REVERSAL_REASON_MIN) return `Informe a justificativa (mínimo de ${REVERSAL_REASON_MIN} caracteres).`;
+  if (reason.length > REVERSAL_REASON_MAX) return `A justificativa pode ter no máximo ${REVERSAL_REASON_MAX} caracteres.`;
+  if (/[\p{Cc}\p{Cf}]/u.test(value.replace(/[\t\r\n]/g, ""))) return "A justificativa contém caracteres não permitidos.";
+  return "";
+}
+/** Only valid settlements of usable commitments can be reversed; there is no reversal of a reversal. */
+export function canReverse(settlement: Pick<Settlement, "reversal" | "kind">, allowIncome: boolean) {
+  return !settlement.reversal && (settlement.kind === "payable" || allowIncome);
+}
+
+export type ReversalOutcome =
+  | { kind: "confirmed" | "replayed"; reversal: Reversal; settlement: Settlement; commitment: Commitment; affectedMonths: string[] }
+  | { kind: "rejected"; status: number; message: string; keyConflict: boolean; alreadyReversed: boolean }
+  | { kind: "uncertain"; message: string };
+const REVERSAL_UNCERTAIN = "Não recebemos a confirmação do servidor. O estorno pode ou não ter sido registrado. Verifique ou reenvie com a mesma identificação: ele nunca é registrado duas vezes.";
+export async function submitReversal(fetcher: typeof fetch, householdId: string, body: Record<string, unknown>, settlement: Pick<Settlement, "id" | "commitmentId" | "kind">, timeoutMs = 20000): Promise<ReversalOutcome> {
+  let response: Response;
+  try { response = await fetcher("/api/commitments/settlements/reversals", { method: "POST", headers: { "Content-Type": "application/json", "x-household-id": householdId }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) }); }
+  catch { return { kind: "uncertain", message: REVERSAL_UNCERTAIN }; }
+  let payload: unknown = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  if (response.status >= 400 && response.status < 500 && payload && typeof (payload as { error?: unknown }).error === "string") {
+    const message = (payload as { error: string }).error;
+    return { kind: "rejected", status: response.status, message, keyConflict: response.status === 409 && /idempot/i.test(message), alreadyReversed: response.status === 409 && /já foi estornada/i.test(message) };
+  }
+  const p = payload as { reversal?: Reversal; settlement?: Settlement; commitment?: unknown; affectedMonths?: unknown; replayed?: unknown } | null;
+  const valid = p && p.settlement && isSettlement(p.settlement, { id: settlement.commitmentId, kind: settlement.kind }) && p.settlement.id === settlement.id
+    && p.settlement.reversal && p.reversal && p.settlement.reversal.id === p.reversal.id && isInt(p.reversal.id, 1)
+    && isCommitment(p.commitment, householdId) && (p.commitment as Commitment).id === settlement.commitmentId && Array.isArray(p.affectedMonths) && typeof p.replayed === "boolean";
+  if ((response.status === 201 || response.status === 200) && valid && (response.status === 200) === p!.replayed)
+    return { kind: p!.replayed ? "replayed" : "confirmed", reversal: p!.reversal!, settlement: p!.settlement!, commitment: p!.commitment as Commitment, affectedMonths: (p!.affectedMonths as unknown[]).filter((m): m is string => typeof m === "string") };
+  return { kind: "uncertain", message: REVERSAL_UNCERTAIN };
+}
+/**
+ * A reversal stays pending until definitively resolved. Absence in the history is never proof (the original may
+ * still be in transit). Because the database allows ONE reversal per settlement, "already reversed" (409) and an
+ * absent settlement (404) are definitive: no request in transit can reverse it again.
+ */
+export function reversalResolvesPending(outcome: ReversalOutcome, wasPending: boolean) {
+  if (outcome.kind === "confirmed" || outcome.kind === "replayed") return true;
+  if (outcome.kind !== "rejected") return false;
+  return !wasPending || outcome.status === 404 || outcome.alreadyReversed;
+}
+export type PendingReversal = { settlementId: number; commitmentId: number; key: string; body: Record<string, unknown>; createdAt: string };
+export const pendingReversalStorageKey = (householdId: string) => `ff-reversal-pending:${householdId}`;
+export function parsePendingReversals(raw: string | null, householdId: string): Record<string, PendingReversal> {
+  if (!raw) return {};
+  try {
+    const value = JSON.parse(raw) as { householdId?: unknown; pending?: unknown };
+    if (!value || value.householdId !== householdId || !value.pending || typeof value.pending !== "object") return {};
+    const out: Record<string, PendingReversal> = {};
+    for (const [id, p] of Object.entries(value.pending as Record<string, PendingReversal>)) {
+      if (p && isInt(p.settlementId, 1) && String(p.settlementId) === id && isInt(p.commitmentId, 1) && typeof p.key === "string" && /^[0-9A-Za-z_-]{16,64}$/.test(p.key)
+        && p.body && p.body.idempotencyKey === p.key && p.body.settlementId === p.settlementId && typeof p.body.reason === "string" && !reversalReasonError(p.body.reason)) out[id] = p;
+    }
+    return out;
+  } catch { return {}; }
+}
+export function serializePendingReversals(householdId: string, pending: Record<string, PendingReversal>) { return JSON.stringify({ householdId, pending }); }
+export function newReversalKey(random: () => string = () => crypto.randomUUID()) { return `estorno-${random()}`.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 64); }

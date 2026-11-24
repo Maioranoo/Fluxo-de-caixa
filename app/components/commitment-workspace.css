@@ -97,10 +97,36 @@
 .commitments-history{display:grid;gap:10px}
 .commitments-history h3{margin:0;font-size:17px}
 .commitments-history ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.commitments-history li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:12px;border-radius:16px;background:var(--paper)}
-.commitments-history li>span:nth-child(2){display:grid;gap:2px;min-width:0}
+.commitments-history li{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--paper)}
+.commitments-history-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:40px}
+.commitments-history-row>span:nth-child(2){display:grid;gap:2px;min-width:0}
+.commitments-history-row strong{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .commitments-history small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.commitments-history li>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.commitments-history-row>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Reversed settlement: kept and readable, visibly no longer counted. */
+.commitments-history-reversed{background:var(--surface)!important;border:1px dashed var(--line2)}
+.commitments-history-reversed .commitments-history-row>b{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.5px}
+.commitments-history-reversed .commitments-history-icon{opacity:.6}
+.commitments-status-reversed{background:var(--due-bg);color:var(--due-ink);font-size:11px;padding:2px 8px}
+.commitments-reverse-action{justify-self:end;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--red-soft);border-radius:999px;background:var(--paper);color:var(--red);font:inherit;font-size:13px;font-weight:650}
+.commitments-reverse-action:hover{background:var(--red-soft)}
+.commitments-reverse-action:focus-visible,.commitments-reversal-details summary:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.commitments-reverse-pending{border-color:var(--due-bg);background:var(--due-bg);color:var(--due-ink)}
+.commitments-reversal-details{font-size:13px}
+.commitments-reversal-details summary{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 2px;color:var(--ink2);font-weight:650;cursor:pointer;list-style:none}
+.commitments-reversal-details summary::-webkit-details-marker{display:none}
+.commitments-reversal-details summary::after{content:"";width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(-45deg);transition:transform var(--fast)}
+.commitments-reversal-details[open] summary::after{transform:rotate(45deg)}
+.commitments-reversal-details dl{display:grid;gap:6px;margin:4px 0 8px;padding:10px 12px;border-radius:12px;background:var(--paper)}
+.commitments-reversal-details dl>div{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:8px}
+.commitments-reversal-details dt{color:var(--muted)}
+.commitments-reversal-details dd{margin:0;overflow-wrap:anywhere}
+.commitments-reversal-details p{margin:0;color:var(--muted);line-height:1.5}
+.commitments-reversal-effect{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;padding:12px 14px;border-radius:12px;background:var(--due-bg);color:var(--due-ink)}
+.commitments-reversal-effect p{margin:0;font-size:13px;line-height:1.55}
+.commitments-reason{width:100%;min-height:92px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.5;resize:vertical;text-transform:none;letter-spacing:0}
+.commitments-reason:focus-visible{border-color:var(--green);outline:2px solid var(--green-soft)}
+.commitments-reason-count{justify-self:end;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0}
 .commitments-history-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--soft)}
 .commitments-confirm{display:grid;gap:12px}
 .commitments-confirm p{margin:0;line-height:1.6;overflow-wrap:anywhere}
@@ -170,8 +196,10 @@
  .commitments-summary strong,.commitments-balance strong{font-size:22px}
  .commitments-row-foot{display:grid;justify-items:start}
  .commitments-row-badges{justify-content:flex-start}
- .commitments-history li{grid-template-columns:36px minmax(0,1fr);}
- .commitments-history li>b{grid-column:2}
+ .commitments-history-row{grid-template-columns:36px minmax(0,1fr);}
+ .commitments-history-row>b{grid-column:2}
+ .commitments-reverse-action{justify-self:stretch;justify-content:center}
+ .commitments-reversal-details dl>div{grid-template-columns:1fr;gap:2px}
  .commitments-lines>div{display:grid;justify-content:stretch;gap:2px}
  .commitments-lines dd{text-align:left}
  .commitments-category{justify-content:flex-start}

@@ -8,6 +8,8 @@ import {
   DEFAULT_COMMITMENT_FILTERS,commitmentActions,commitmentQuery,dateSeal,findSettlementByKey,isCommitment,isCommitmentList,isSettlementHistory,kindLabel,longDate,newIdempotencyKey,
   parsePendingStore,pendingStorageKey,resolvesPending,serializePendingStore,settledLabel,settlementPreview,shortDate,statusLabel,statusTone,submitSettlement,
   type Commitment,type CommitmentFilters,type CommitmentKind,type CommitmentList,type CommitmentSummary,type PendingSettlement,type Settlement,
+  canReverse,newReversalKey,normalizeReversalReason,parsePendingReversals,pendingReversalStorageKey,reversalReasonError,reversalResolvesPending,serializePendingReversals,submitReversal,
+  REVERSAL_REASON_MAX,type PendingReversal,type ReversalOutcome,
 } from "../lib/commitment-presentation";
 import {formatMoney,type Category,type Member,type Payment} from "../lib/finance-ui";
 import {resolveCategoryAppearance,type CategoryAppearance} from "../lib/category-appearance";
@@ -24,8 +26,11 @@ type Props={householdId:string;categories:Category[];members:Member[];payments:P
 type Shared=Pick<Props,"householdId"|"categories"|"members"|"payments"|"currentMember">;
 type SettledOutcome={settlement:Settlement;commitment:Commitment;affectedMonths:string[];replayed:boolean};
 type PendingApi={get:(id:number)=>PendingSettlement|null;set:(op:PendingSettlement)=>void;clear:(id:number)=>void};
+/** Unresolved reversals, keyed by settlement: same safety rules as settlements (no discard while uncertain). */
+type ReversalApi={get:(settlementId:number)=>PendingReversal|null;set:(op:PendingReversal)=>void;clear:(settlementId:number)=>void;forCommitment:(commitmentId:number)=>PendingReversal[]};
+type ReversedOutcome=Extract<ReversalOutcome,{kind:"confirmed"|"replayed"}>;
 /** Success notices keep amounts structured so the privacy toggle also applies after they are shown. */
-type Notice={text:string}|{settled:{kind:CommitmentKind;amountCents:number;replayed:boolean}}|null;
+type Notice={text:string}|{settled:{kind:CommitmentKind;amountCents:number;replayed:boolean}}|{reversed:{kind:CommitmentKind;amountCents:number;replayed:boolean}}|null;
 const plain=(cents:number)=>formatMoney(cents).replace(/^R\$\s*/,"");
 const todaySaoPaulo=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const CONNECTION="Falha de conexão. Confira se a operação foi concluída antes de tentar novamente.";
@@ -46,6 +51,11 @@ function NoticeLine({notice}:{notice:Notice}){
   const {money,spokenMoney}=usePrivateMoney();
   if(!notice)return null;
   if("text" in notice)return <p className="commitments-notice" role="status"><Icon name="check" size={18}/>{notice.text}</p>;
+  if("reversed" in notice){
+    const {kind,amountCents,replayed}=notice.reversed,name=kind==="payable"?"pagamento":"recebimento",total=kind==="payable"?"pago":"recebido";
+    const text=(value:string)=>replayed?`O estorno do ${name} de ${value} já estava registrado.`:`Estorno do ${name} de ${value} registrado. O valor deixou de compor o total ${total}.`;
+    return <p className="commitments-notice" role="status"><Icon name="check" size={18}/><span aria-hidden="true">{text(money(amountCents))}</span><span className="sr-only">{text(spokenMoney(amountCents))}</span></p>;
+  }
   const {kind,amountCents,replayed}=notice.settled,name=kind==="payable"?"Pagamento":"Recebimento";
   const text=(value:string)=>replayed?`${name} de ${value} já estava registrado. Nenhum lançamento novo foi criado.`:`${name} de ${value} registrado.`;
   return <p className="commitments-notice" role="status"><Icon name="check" size={18}/><span aria-hidden="true">{text(money(amountCents))}</span><span className="sr-only">{text(spokenMoney(amountCents))}</span></p>;
@@ -80,6 +90,10 @@ export function CommitmentRow({commitment:c,pending=false,onOpen}:{commitment:Co
   </button></li>;
 }
 
+function readPendingReversals(householdId:string){try{return parsePendingReversals(window.sessionStorage.getItem(pendingReversalStorageKey(householdId)),householdId);}catch{return {};}}
+function writePendingReversals(householdId:string,pending:Record<string,PendingReversal>){
+  try{const key=pendingReversalStorageKey(householdId);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingReversals(householdId,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
+}
 function readPending(householdId:string){try{return parsePendingStore(window.sessionStorage.getItem(pendingStorageKey(householdId)),householdId);}catch{return {};}}
 function writePending(householdId:string,pending:Record<string,PendingSettlement>){
   try{const key=pendingStorageKey(householdId);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingStore(householdId,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
@@ -92,12 +106,19 @@ export function CommitmentWorkspace({householdId,categories,members,payments,cur
   const [detail,setDetail]=useState<number|null>(null),[creating,setCreating]=useState(false);
   // Unresolved settlements survive closing the dialogs and leaving the screen (per family, this browser session).
   const [pending,setPendingState]=useState<Record<string,PendingSettlement>>(()=>typeof window==="undefined"?{}:readPending(householdId));
+  const [pendingReversals,setPendingReversals]=useState<Record<string,PendingReversal>>(()=>typeof window==="undefined"?{}:readPendingReversals(householdId));
   const active=useRef(true),reader=useRef<AbortController|null>(null),epoch=useRef(0),today=list?.today??todaySaoPaulo();
   const allowIncome=list?.allowIncome??false,shared:Shared={householdId,categories,members,payments,currentMember};
   const pendingApi:PendingApi={
     get:id=>pending[String(id)]??null,
     set:op=>setPendingState(current=>{const next={...current,[String(op.commitmentId)]:op};writePending(householdId,next);return next;}),
     clear:id=>setPendingState(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePending(householdId,next);return next;}),
+  };
+  const reversalApi:ReversalApi={
+    get:id=>pendingReversals[String(id)]??null,
+    set:op=>setPendingReversals(current=>{const next={...current,[String(op.settlementId)]:op};writePendingReversals(householdId,next);return next;}),
+    clear:id=>setPendingReversals(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePendingReversals(householdId,next);return next;}),
+    forCommitment:id=>Object.values(pendingReversals).filter(op=>op.commitmentId===id),
   };
   // useMobileViewState returns a new setter on every render: keep it (and the filters) out of the read dependencies,
   // otherwise each response would schedule another read. Reads depend only on the filters' serialized value.
@@ -143,6 +164,13 @@ export function CommitmentWorkspace({householdId,categories,members,payments,cur
     flushMutations();
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".commitments-workspace .commitments-notice")?.scrollIntoView({block:"nearest"}));
   };
+  /** Reversal confirmed by the server: same return-to-list flow as a settlement; values reload from the API. */
+  const reversedAndReturn=(outcome:ReversedOutcome)=>{
+    queueMonths(outcome.affectedMonths);setDetail(null);
+    changed({reversed:{kind:outcome.settlement.kind,amountCents:outcome.settlement.amountCents,replayed:outcome.kind==="replayed"}});
+    flushMutations();
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".commitments-workspace .commitments-notice")?.scrollIntoView({block:"nearest"}));
+  };
   const summaries=(["payable","receivable"] as const).filter(kind=>list?.summary[kind]&&(filters.kind==="all"||filters.kind===kind));
   return <section className="commitments-workspace" aria-label="Contas a pagar e receber">
     <header className="commitments-header">
@@ -165,7 +193,7 @@ export function CommitmentWorkspace({householdId,categories,members,payments,cur
       <div className={`commitments-summaries${summaries.length===1?" commitments-summaries-single":""}`}>{summaries.map(kind=><SummaryCard key={kind} kind={kind} summary={list.summary[kind]!}/>)}</div>
       <p className="commitments-hint">Os totais mostram o saldo que ainda falta no filtro atual; o valor original fica em cada conta.</p>
       <div className="commitments-section-heading"><h2>Por vencimento</h2><span>{rows.length} de {summaries.reduce((n,kind)=>n+(list.summary[kind]?.total??0),0)}</span></div>
-      {rows.length?<ul className="commitments-list">{rows.map(c=><CommitmentRow key={c.id} commitment={c} pending={Boolean(pending[String(c.id)])} onOpen={()=>{setNotice(null);setDetail(c.id);}}/>)}</ul>
+      {rows.length?<ul className="commitments-list">{rows.map(c=><CommitmentRow key={c.id} commitment={c} pending={Boolean(pending[String(c.id)])||reversalApi.forCommitment(c.id).length>0} onOpen={()=>{setNotice(null);setDetail(c.id);}}/>)}</ul>
       :<div className="commitments-empty"><Icon name="bills" size={28}/><h3>{filters.status==="open"&&filters.kind==="all"&&filters.period==="all"?"Nenhuma conta em aberto":"Nenhuma conta neste filtro"}</h3><p>Cadastre uma conta para acompanhar o vencimento e os pagamentos{allowIncome?" ou recebimentos":""}. Cadastrar uma conta não altera o saldo nem os relatórios.</p></div>}
       {list.nextCursor&&<button type="button" className="secondary commitments-more" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore?"Carregando…":"Carregar mais contas"}</button>}
       {moreError&&<p className="commitments-inline-error" role="alert">{moreError}</p>}
@@ -173,20 +201,27 @@ export function CommitmentWorkspace({householdId,categories,members,payments,cur
       <p className="commitments-hint">Sem juros ou multa automáticos. Contas pendentes não entram no saldo, no Extrato nem nos orçamentos; somente pagamentos e recebimentos registrados geram lançamentos.</p>
     </>}
     {creating&&list&&<CommitmentEditor shared={shared} commitment={null} allowIncome={allowIncome} onClose={()=>setCreating(false)} onSaved={(saved)=>{setCreating(false);changed({text:`${kindLabel(saved.kind)} cadastrada. Nenhum lançamento foi criado.`});}}/>}
-    {detail!==null&&list&&<CommitmentDetail shared={shared} id={detail} allowIncome={allowIncome} today={today} pendingApi={pendingApi}
-      onClose={()=>{setDetail(null);flushMutations();}} onChanged={message=>changed({text:message})} onQueueMonths={queueMonths} onSettled={settledAndReturn}/>}
+    {detail!==null&&list&&<CommitmentDetail shared={shared} id={detail} allowIncome={allowIncome} today={today} pendingApi={pendingApi} reversalApi={reversalApi}
+      onClose={()=>{setDetail(null);flushMutations();}} onChanged={message=>changed({text:message})} onQueueMonths={queueMonths} onSettled={settledAndReturn} onReversed={reversedAndReturn}/>}
   </section>;
 }
 
 /* ---------- Detail ---------- */
 
-function CommitmentDetail({shared,id,allowIncome,today,pendingApi,onClose,onChanged,onQueueMonths,onSettled}:{shared:Shared;id:number;allowIncome:boolean;today:string;pendingApi:PendingApi;onClose:()=>void;onChanged:(message:string)=>void;onQueueMonths:(months:string[])=>void;onSettled:(outcome:SettledOutcome)=>void}){
+function CommitmentDetail({shared,id,allowIncome,today,pendingApi,reversalApi,onClose,onChanged,onQueueMonths,onSettled,onReversed}:{shared:Shared;id:number;allowIncome:boolean;today:string;pendingApi:PendingApi;reversalApi:ReversalApi;onClose:()=>void;onChanged:(message:string)=>void;onQueueMonths:(months:string[])=>void;onSettled:(outcome:SettledOutcome)=>void;onReversed:(outcome:ReversedOutcome)=>void}){
   const {householdId,payments}=shared,{money,spokenMoney}=usePrivateMoney();
   const [data,setData]=useState<{commitment:Commitment;settlements:Settlement[]}|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [confirm,setConfirm]=useState<"cancel"|"delete"|"reopen"|null>(null),[busy,setBusy]=useState(false),[actionError,setActionError]=useState("");
-  const [settling,setSettling]=useState(false),[editing,setEditing]=useState(false);
+  const [settling,setSettling]=useState(false),[editing,setEditing]=useState(false),[reversing,setReversing]=useState<Settlement|null>(null);
   const titleId=useId(),active=useRef(true),pending=useRef(false),confirmRef=useRef<HTMLButtonElement>(null),settledRef=useRef(onSettled),finished=useRef<SettledOutcome|null>(null);
-  useEffect(()=>{settledRef.current=onSettled;});
+  const reversedRef=useRef(onReversed),finishedReversal=useRef<ReversedOutcome|null>(null);
+  useEffect(()=>{settledRef.current=onSettled;reversedRef.current=onReversed;});
+  // A settlement shown as reversed in the history is definitive (one reversal per settlement in the database):
+  // any pending reversal for it is resolved by this consultation, never by guessing.
+  const reversalApiRef=useRef(reversalApi);useEffect(()=>{reversalApiRef.current=reversalApi;});
+  useEffect(()=>{if(!data)return;for(const op of reversalApiRef.current.forCommitment(id))if(data.settlements.find(x=>x.id===op.settlementId)?.reversal)reversalApiRef.current.clear(op.settlementId);},[data,id]);
+  // Same ordering rule for the reversal dialog: close the detail only after it has unmounted.
+  useEffect(()=>{const outcome=finishedReversal.current;if(outcome&&!reversing){finishedReversal.current=null;reversedRef.current(outcome);}},[reversing]);
   // Stacked dialogs each restore the page's inert state on unmount. Closing both in the same commit would let the
   // settlement dialog re-apply the stale state after the detail restored the page. Close the detail only once the
   // settlement dialog is gone: React runs all unmount cleanups before the effects of the same commit.
@@ -201,7 +236,7 @@ function CommitmentDetail({shared,id,allowIncome,today,pendingApi,onClose,onChan
   },[householdId,id]);
   useEffect(()=>{active.current=true;void Promise.resolve().then(load);return()=>{active.current=false;};},[load]);
   useEffect(()=>{if(confirm)confirmRef.current?.focus();},[confirm]);
-  const c=data?.commitment,actions=c?commitmentActions(c,allowIncome):null,category=c?categoryOf(c):undefined,unresolved=pendingApi.get(id);
+  const c=data?.commitment,actions=c?commitmentActions(c,allowIncome):null,category=c?categoryOf(c):undefined,unresolved=pendingApi.get(id),reversalsPending=reversalApi.forCommitment(id);
   async function act(kind:"cancel"|"delete"|"reopen"){
     if(pending.current||!c)return;
     pending.current=true;setBusy(true);setActionError("");
@@ -228,6 +263,7 @@ function CommitmentDetail({shared,id,allowIncome,today,pendingApi,onClose,onChan
     </div>
     :<div className="commitments-detail-body">
       {notice&&<p className="commitments-notice" role="status"><Icon name="check" size={18}/>{notice}</p>}
+      {reversalsPending.length>0&&<div className="commitments-settle-message commitments-settle-uncertain" role="status"><Icon name="alert" size={18}/><p>Há {reversalsPending.length===1?"um estorno":"estornos"} sem confirmação do servidor. Use “Resolver estorno pendente” no histórico abaixo.</p></div>}
       {unresolved&&<div className="commitments-settle-message commitments-settle-uncertain" role="status"><Icon name="alert" size={18}/><p>Há um {verb} de <span aria-hidden="true">{money(Number(unresolved.body.amountCents))}</span><span className="sr-only">{spokenMoney(Number(unresolved.body.amountCents))}</span> sem confirmação do servidor. Resolva-o antes de registrar outro.</p></div>}
       <section className={`commitments-balance commitments-balance-${c.kind} commitments-tone-${statusTone(c)}`} aria-label={`Restante: ${remainingSpoken}. Situação: ${statusLabel(c)}.`}>
         <span className="commitments-balance-label" aria-hidden="true">{c.status==="settled"?"QUITADA":c.status==="canceled"?"CANCELADA":"RESTANTE"}</span>
@@ -252,17 +288,29 @@ function CommitmentDetail({shared,id,allowIncome,today,pendingApi,onClose,onChan
       </div>
       <section className="commitments-history" aria-labelledby={`${titleId}-history`}>
         <h3 id={`${titleId}-history`}>{c.kind==="payable"?"Pagamentos":"Recebimentos"}</h3>
-        {data!.settlements.length?<ol>{data!.settlements.map(s=>{const payment=payments.find(p=>p.key===s.entry.paymentMethod)?.name??s.entry.paymentMethod;return <li key={s.id} aria-label={`${s.kind==="payable"?"Pagamento":"Recebimento"} de ${spokenMoney(s.amountCents)} em ${longDate(s.settledOn)}${payment?`, ${payment}`:""}, ${s.entry.person}. ${s.entry.type==="expense"?"Despesa":"Receita"} número ${s.entry.id} no Extrato.`}>
-          <span className={`commitments-history-icon commitments-kind-${s.kind}`} aria-hidden="true"><Icon name={s.kind==="payable"?"arrowUp":"arrowDown"} size={18}/></span>
-          <span aria-hidden="true"><strong>{shortDate(s.settledOn)}</strong><small>{[payment,s.entry.person,`${s.entry.type==="expense"?"Despesa":"Receita"} nº ${s.entry.id}`].filter(Boolean).join(" · ")}</small></span>
-          <b aria-hidden="true">{money(s.amountCents)}</b>
+        {data!.settlements.length?<ol>{data!.settlements.map(s=>{const payment=payments.find(p=>p.key===s.entry.paymentMethod)?.name??s.entry.paymentMethod,name=s.kind==="payable"?"Pagamento":"Recebimento",reversalPending=reversalApi.get(s.id);return <li key={s.id} className={s.reversal?"commitments-history-reversed":undefined}>
+          <div className="commitments-history-row" role="group" aria-label={`${name} de ${spokenMoney(s.amountCents)} em ${longDate(s.settledOn)}${payment?`, ${payment}`:""}, ${s.entry.person}. ${s.entry.type==="expense"?"Despesa":"Receita"} número ${s.entry.id}.${s.reversal?` Estornado em ${longDate(s.reversal.reversedOn)}; não compõe o valor ${settledLabel(s.kind).toLowerCase()}.`:""}`}>
+            <span className={`commitments-history-icon commitments-kind-${s.kind}`} aria-hidden="true"><Icon name={s.kind==="payable"?"arrowUp":"arrowDown"} size={18}/></span>
+            <span aria-hidden="true"><strong>{shortDate(s.settledOn)}{s.reversal&&<span className="commitments-status commitments-status-reversed">Estornado</span>}</strong><small>{[payment,s.entry.person,`${s.entry.type==="expense"?"Despesa":"Receita"} nº ${s.entry.id}`].filter(Boolean).join(" · ")}</small></span>
+            <b aria-hidden="true">{money(s.amountCents)}</b>
+          </div>
+          {s.reversal?<details className="commitments-reversal-details"><summary>Ver estorno</summary>
+            <dl><div><dt>Justificativa</dt><dd>{s.reversal.reason}</dd></div><div><dt>Estornado em</dt><dd>{longDate(s.reversal.reversedOn)}</dd></div><div><dt>Por</dt><dd>{s.reversal.reversedBy}</dd></div></dl>
+            <p>Este {name.toLowerCase()} continua registrado, mas não compõe o valor {settledLabel(s.kind).toLowerCase()} nem os totais financeiros desde o estorno.</p>
+          </details>
+          :reversalPending?<button type="button" className="commitments-reverse-action commitments-reverse-pending" onClick={()=>{setNotice("");setReversing(s);}}><Icon name="alert" size={16}/>Resolver estorno pendente</button>
+          :canReverse(s,allowIncome)&&<button type="button" className="commitments-reverse-action" aria-label={`Estornar ${name.toLowerCase()} de ${spokenMoney(s.amountCents)} em ${longDate(s.settledOn)}`} onClick={()=>{setNotice("");setReversing(s);}}><Icon name="retry" size={16}/>Estornar {name.toLowerCase()}</button>}
         </li>;})}</ol>:<p className="commitments-hint">Nenhum {verb} registrado.</p>}
-        <p className="commitments-hint">{c.kind==="payable"?"Pagamentos":"Recebimentos"} registrados não podem ser editados nem desfeitos nesta versão. Contas com {c.kind==="payable"?"pagamentos":"recebimentos"} não podem ser excluídas; use “Cancelar restante”.</p>
+        {(c.reversalCount??0)>0&&<p className="commitments-hint">{c.reversalCount===1?"Uma baixa estornada aparece":`${c.reversalCount} baixas estornadas aparecem`} no histórico, mas não compõe{c.reversalCount===1?"":"m"} o valor {settledLabel(c.kind).toLowerCase()}.</p>}
+        <p className="commitments-hint">{c.kind==="payable"?"Pagamentos":"Recebimentos"} registrados não podem ser editados. Um registro incorreto pode ser estornado: ele continua no histórico com a justificativa. Contas com {c.kind==="payable"?"pagamentos":"recebimentos"} não podem ser excluídas; use “Cancelar restante”.</p>
       </section>
     </div>}
     {settling&&c&&<SettlementDialog shared={shared} commitment={c} today={today} pendingApi={pendingApi} onStale={()=>void load()} onVerify={load}
       onClose={uncertain=>{setSettling(false);void load();if(uncertain){onChanged("Conferimos os dados atualizados da conta.");onQueueMonths(uncertain.months);}}}
       onSettled={outcome=>{finished.current=outcome;setSettling(false);}}/>}
+    {reversing&&c&&<ReversalDialog shared={shared} commitment={c} settlement={reversing} reversalApi={reversalApi} onStale={()=>void load()} onVerify={load}
+      onClose={uncertain=>{setReversing(null);void load();if(uncertain){onChanged("Conferimos os dados atualizados da conta.");onQueueMonths(uncertain.months);}}}
+      onReversed={outcome=>{finishedReversal.current=outcome;setReversing(null);}}/>}
     {editing&&c&&<CommitmentEditor shared={shared} commitment={c} allowIncome={allowIncome} onClose={()=>setEditing(false)} onSaved={()=>{setEditing(false);setNotice("Alterações salvas. Pagamentos já registrados não mudam.");void load();onChanged("Conta atualizada.");}}/>}
   </DialogFrame>,document.body);
 }
@@ -421,6 +469,102 @@ function SettlementDialog({shared,commitment:c,today,pendingApi,onClose,onStale,
       </div>:<div className="commitments-actions">
         <button className="secondary" type="button" disabled={busy} onClick={event=>event.currentTarget.closest("[role=dialog]")?.querySelector<HTMLButtonElement>(".dialog-heading button")?.click()}>{phase==="locked"?"Fechar e conferir":"Cancelar"}</button>
         {phase!=="locked"&&<button className="primary" type="submit" disabled={busy}>{phase==="sending"?"Enviando…":payable?"Registrar pagamento":"Registrar recebimento"}</button>}
+      </div>}
+    </form>
+  </DialogFrame>,document.body);
+}
+
+/* ---------- Reversal ---------- */
+
+const MONTHS_LONG=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const competenceLabel=(date:string)=>`${MONTHS_LONG[Number(date.slice(5,7))-1]} de ${date.slice(0,4)}`;
+type ReversalPhase="editing"|"sending"|"uncertain"|"recover"|"verifying"|"notFound"|"locked";
+function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,onStale,onVerify,onReversed}:{shared:Shared;commitment:Commitment;settlement:Settlement;reversalApi:ReversalApi;onClose:(uncertain:{months:string[]}|null)=>void;onStale:()=>void;onVerify:()=>Promise<{commitment:Commitment;settlements:Settlement[]}|null>;onReversed:(outcome:ReversedOutcome)=>void}){
+  const {householdId,payments}=shared,{money,spokenMoney}=usePrivateMoney();
+  const payable=s.kind==="payable",name=payable?"pagamento":"recebimento",total=payable?"pago":"recebido";
+  // An unresolved reversal of this settlement is always resumed with its own key and exact justification.
+  const [resumed]=useState(()=>reversalApi.get(s.id));
+  const [reason,setReason]=useState(resumed?String(resumed.body.reason):""),[confirmed,setConfirmed]=useState(false),[errors,setErrors]=useState<Record<string,string>>({});
+  const [phase,setPhase]=useState<ReversalPhase>(resumed?"recover":"editing"),[retrying,setRetrying]=useState(false);
+  const [message,setMessage]=useState(resumed?`Este estorno foi enviado, mas ainda não temos a confirmação do servidor. Verifique o resultado ou reenvie com a mesma identificação, que evita duplicidade.`:"");
+  // One key per reversal intent; reused by every retry. Never regenerated on timeout.
+  const key=useRef(resumed?.key??newReversalKey()),lastBody=useRef<Record<string,unknown>|null>(resumed?.body??null),pending=useRef(false),active=useRef(true),titleId=useId();
+  const ids={reason:useId(),confirm:useId(),count:useId()};
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+  const locked=phase!=="editing",busy=phase==="sending"||phase==="verifying",unresolved=phase==="uncertain"||phase==="recover"||phase==="notFound";
+  const months=payable?[s.entry.occurredAt.slice(0,7)]:[],payment=payments.find(p=>p.key===s.entry.paymentMethod)?.name??s.entry.paymentMethod;
+  async function send(body:Record<string,unknown>){
+    if(pending.current)return;
+    const wasPending=phase!=="editing"||Boolean(reversalApi.get(s.id)),previous=reversalApi.get(s.id);
+    pending.current=true;setPhase("sending");setMessage("");lastBody.current=body;if(phase==="editing")setRetrying(false);
+    const outcome=await submitReversal(fetch,householdId,body,s);
+    pending.current=false;if(!active.current)return;
+    if(reversalResolvesPending(outcome,wasPending))reversalApi.clear(s.id);
+    if(outcome.kind==="confirmed"||outcome.kind==="replayed"){onReversed(outcome);return;}
+    if(outcome.kind==="uncertain"){
+      reversalApi.set({settlementId:s.id,commitmentId:s.commitmentId,key:String(body.idempotencyKey),body,createdAt:previous?.createdAt??new Date().toISOString()});
+      setPhase("uncertain");setMessage(outcome.message);return;
+    }
+    if(outcome.kind!=="rejected")return;
+    onStale();
+    if(outcome.alreadyReversed){setPhase("locked");setMessage(`Este ${name} já foi estornado. Feche para ver o histórico atualizado.`);return;}
+    if(wasPending){
+      if(outcome.status===404){setPhase("locked");setMessage(`Esta baixa não foi encontrada, então o estorno pendente não poderá ser registrado.`);return;}
+      // Not proof that the original will never be recorded: keep the same key and justification until resolved.
+      setPhase("recover");setMessage(`${outcome.message} O estorno enviado antes ainda pode ser processado, por isso continua pendente. Verifique novamente ou reenvie com a mesma identificação.`);return;
+    }
+    // First and only request with this key was definitively refused: nothing was or will be written with it.
+    if(outcome.keyConflict){setPhase("locked");setMessage("Esta identificação já foi usada em outro estorno. Feche e confira o histórico atualizado.");return;}
+    setPhase("editing");setMessage(outcome.message);setConfirmed(false);
+  }
+  /** Looks for this settlement's reversal in the history. Absence is NOT proof: the original may still be in transit. */
+  async function verify(){
+    if(pending.current||!lastBody.current)return;
+    pending.current=true;setPhase("verifying");setMessage("");
+    const history=await onVerify();
+    pending.current=false;if(!active.current)return;
+    if(!history){setPhase("recover");setMessage("Não foi possível consultar o servidor agora. Tente verificar novamente; nada foi alterado.");return;}
+    const found=history.settlements.find(x=>x.id===s.id);
+    if(found?.reversal){reversalApi.clear(s.id);onReversed({kind:"replayed",reversal:found.reversal,settlement:found,commitment:history.commitment,affectedMonths:months});return;}
+    setPhase("notFound");setMessage(`Ainda não encontramos este estorno no servidor. Ele pode estar sendo processado. Verifique de novo em instantes ou reenvie com a mesma identificação: o reenvio nunca cria um segundo estorno.`);
+  }
+  // After an unknown outcome the reversal may exist: refresh everything that could depend on it.
+  const close=()=>{if(busy)return;onClose((unresolved||phase==="locked")&&lastBody.current?{months}:null);};
+  function submit(event:FormEvent){
+    event.preventDefault();
+    if(unresolved&&lastBody.current){setRetrying(true);void send(lastBody.current);return;}
+    if(locked)return;
+    const next:Record<string,string>={},reasonError=reversalReasonError(reason);
+    if(reasonError)next.reason=reasonError;
+    if(!confirmed)next.confirm=`Confirme o estorno deste ${name}.`;
+    if(Object.keys(next).length){setErrors(next);document.getElementById(next.reason?ids.reason:ids.confirm)?.focus();return;}
+    void send({settlementId:s.id,idempotencyKey:key.current,reason:normalizeReversalReason(reason)});
+  }
+  return createPortal(<DialogFrame titleId={titleId} title={unresolved||phase==="verifying"?"Estorno sem confirmação":`Estornar ${name}`} description={c.description} className="commitments-dialog commitments-reversal financial-editor-modal" onClose={close} busy={busy} protectChanges={phase==="editing"}>
+    <BudgetDialogSupport titleId={titleId}/>
+    <form className="commitments-form" aria-busy={busy} onSubmit={submit} noValidate>
+      <dl className="commitments-lines commitments-reversal-summary" aria-label={`${payable?"Pagamento":"Recebimento"} de ${spokenMoney(s.amountCents)} em ${longDate(s.settledOn)} da conta ${c.description}.`}>
+        <div><dt>Conta</dt><dd>{c.description}</dd></div>
+        <div><dt>Tipo</dt><dd>{payable?"Pagamento":"Recebimento"}</dd></div>
+        <div className="commitments-line-strong"><dt>Valor original</dt><dd>{money(s.amountCents)}</dd></div>
+        <div><dt>Data efetiva</dt><dd>{longDate(s.settledOn)}</dd></div>
+        <div><dt>Registro</dt><dd>{[payment,s.entry.person,`${s.entry.type==="expense"?"Despesa":"Receita"} nº ${s.entry.id}`].filter(Boolean).join(" · ")}</dd></div>
+      </dl>
+      <div className="commitments-reversal-effect"><Icon name="retry" size={18}/><p>Este estorno anulará o efeito financeiro deste {name} na competência original ({competenceLabel(s.entry.occurredAt)}). A baixa continuará registrada no histórico, junto com a justificativa do estorno, e o valor voltará a ficar pendente na conta. Não é uma exclusão.</p></div>
+      {message&&<div className={`commitments-settle-message${unresolved||phase==="locked"?" commitments-settle-uncertain":""}`} role="alert"><Icon name="alert" size={18}/><p>{message}</p></div>}
+      <label htmlFor={ids.reason}>Justificativa<textarea id={ids.reason} className="commitments-reason" rows={3} maxLength={REVERSAL_REASON_MAX} disabled={locked} value={reason} placeholder={`Ex.: ${payable?"pagamento lançado em duplicidade":"recebimento não ocorreu"}`} aria-invalid={Boolean(errors.reason)} aria-describedby={`${ids.count}${errors.reason?` ${ids.reason}-e`:""}`} onChange={e=>{setReason(e.target.value);setErrors({});setMessage(phase==="editing"?"":message);}}/>
+        <small id={ids.count} className="commitments-reason-count">{normalizeReversalReason(reason).length}/{REVERSAL_REASON_MAX}</small>
+        <FieldError id={`${ids.reason}-e`} message={errors.reason??""}/></label>
+      {phase==="editing"&&<><label className="commitments-confirm-check" htmlFor={ids.confirm}><input id={ids.confirm} type="checkbox" checked={confirmed} aria-invalid={Boolean(errors.confirm)} aria-describedby={errors.confirm?`${ids.confirm}-e`:undefined} onChange={e=>{setConfirmed(e.target.checked);setErrors({});}}/><span>Confirmo o estorno deste {name}. O valor deixará de compor o total {total}.</span></label>
+      <FieldError id={`${ids.confirm}-e`} message={errors.confirm??""}/></>}
+      {(unresolved||phase==="verifying")&&<p className="commitments-hint">A mesma identificação garante que este estorno será registrado no máximo uma vez, mesmo que seja enviado de novo.</p>}
+      {unresolved||phase==="verifying"||(phase==="sending"&&retrying)?<div className="commitments-actions commitments-actions-stack">
+        <button className="primary" type="button" disabled={busy} onClick={()=>void verify()}>{phase==="verifying"?"Verificando…":phase==="notFound"?"Verificar novamente":"Verificar no servidor"}</button>
+        <button className="secondary" type="submit" disabled={busy}>{phase==="sending"?"Enviando…":"Enviar com a mesma identificação"}</button>
+        <button className="commitments-link" type="button" disabled={busy} onClick={event=>event.currentTarget.closest("[role=dialog]")?.querySelector<HTMLButtonElement>(".dialog-heading button")?.click()}>Fechar e conferir depois</button>
+      </div>:<div className="commitments-actions">
+        <button className="secondary" type="button" disabled={busy} onClick={event=>event.currentTarget.closest("[role=dialog]")?.querySelector<HTMLButtonElement>(".dialog-heading button")?.click()}>{phase==="locked"?"Fechar":"Cancelar"}</button>
+        {phase!=="locked"&&<button className="danger-button" type="submit" disabled={busy}>{phase==="sending"?"Estornando…":`Estornar ${name}`}</button>}
       </div>}
     </form>
   </DialogFrame>,document.body);
