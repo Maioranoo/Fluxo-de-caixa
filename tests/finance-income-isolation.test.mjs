@@ -16,7 +16,9 @@ import * as fingerprint from '../app/lib/imports/fingerprint.ts';
 import * as deletion from '../app/lib/server/expense-deletion.ts';
 import * as totals from '../app/lib/server/import-batch-totals.ts';
 import * as batching from '../app/lib/server/d1-insert-batching.ts';
+import * as routeOutcome from '../app/lib/server/observability/route-outcome.ts';
 const require=createRequire(import.meta.url);
+const routeLogs=[];const routeObservability={observabilityForRequest:()=>({logger:{debug(){},info:(event,fields)=>routeLogs.push({level:'info',event,fields}),warn:(event,fields)=>routeLogs.push({level:'warn',event,fields}),error:(event,fields)=>routeLogs.push({level:'error',event,fields})}})};
 function load(path,bindings){const output=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const mod={exports:{}};new Function('require','module','exports',output)(name=>name in bindings?bindings[name]:require(name),mod,mod.exports);return mod.exports;}
 const observability={observabilityForRequest:()=>({logger:{info(){},error(){},warn(){}},config:{databaseBaselineLogging:false,slowDatabaseQueryMs:Infinity}})};
 const measure={markErrorObserved(){},measureOperation:(_l,_o,operation)=>operation()};
@@ -36,7 +38,7 @@ function fixture(){
  const statement=sql=>{let values=[];const s={bind(...v){values=v;return s;},async first(){return sqlite.prepare(sql).get(...values)??null;},async all(){return {results:sqlite.prepare(sql).all(...values)};},execute(){return {results:sqlite.prepare(sql).all(...values)};}};return s;};
  const d1={prepare:statement,async batch(list){sqlite.exec('BEGIN');try{const out=list.map(s=>s.execute());sqlite.exec('COMMIT');return out;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
  const tenancy=load('db/tenancy.ts',{'server-only':{},'cloudflare:workers':{env:{NODE_ENV:'production',SITE_HOST:'fixture.example.test',ADMIN_EMAIL:'admin@example.test'}},'.':{getDb:()=>orm},'./schema':schema,'../app/lib/validation':validation,'../app/lib/server/http-security.ts':security,'../app/lib/server/trusted-identity.ts':{resolveTrustedIdentity},'../app/lib/server/observability/config.ts':{getObservabilityConfig:()=>({slowAuthMs:Infinity})},'../app/lib/server/observability/logger.ts':{createLogger:()=>({debug(){},warn(){}})},'../app/lib/server/observability/request-context.ts':{createRequestContext:()=>({})}});
- const api=load('app/api/commitments/settlements/route.ts',{'../../../../db':{getD1:()=>d1},'../../../../db/tenancy':tenancy,'../../security':security,'../../../lib/server/commitment-settlements.ts':settlements});
+ const api=load('app/api/commitments/settlements/route.ts',{'../../../lib/server/observability/runtime.ts':routeObservability,'../../../lib/server/observability/route-outcome.ts':routeOutcome,'../../../../db':{getD1:()=>d1},'../../../../db/tenancy':tenancy,'../../security':security,'../../../lib/server/commitment-settlements.ts':settlements});
  const finance=load('app/api/finance/route.ts',{'../../../db':{getDb:()=>orm},'../../../db/tenancy':tenancy,'../../../db/schema':schema,'../../lib/validation':validation,'../security':security,'../../lib/category-appearance.ts':appearance,'../../lib/budget-affected-months.ts':affectedMonths,'../../lib/imports/fingerprint.ts':fingerprint,'../../lib/server/expense-deletion.ts':deletion,'../../lib/server/import-batch-totals.ts':totals,'../../lib/server/d1-insert-batching.ts':batching,'../../lib/server/finance-data.ts':{},'../../lib/server/observability/measure.ts':measure,'../../lib/server/observability/runtime.ts':observability});
  const req=(method,path,{query='',body,email='member@example.test',family='1'}={})=>new Request(`https://fixture.example.test/api/${path}?${query}`,{method,headers:{...(email?{'oai-authenticated-user-email':email}:{}),'x-household-id':family,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const rows=t=>sqlite.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all().map(r=>({...r}));
@@ -98,4 +100,15 @@ test('membro da Ipê não acessa a Aurora pelo cabeçalho de família',async()=>
  const {finance,req,rows}=fixture();const before=snapshot(rows);
  for(const response of [finance.PATCH(req('PATCH','finance',{email:'ipe@example.test',family:'1',body:incomeEdit(60)})),finance.DELETE(req('DELETE','finance',{email:'ipe@example.test',family:'1',query:'type=income&id=60'}))])assert.equal((await response).status,403);
  assert.deepEqual(snapshot(rows),before);
+});
+
+test('baixas registram resultado técnico (sucesso, repetição, recusa) sem chave, integrante ou e-mail',async()=>{
+ const {api,req}=fixture();routeLogs.length=0;
+ const body={commitmentId:1,idempotencyKey:'obs-chave-secreta-001',amountCents:1000,settledOn:TODAY,person:'Member',paymentMethod:'pix'};
+ assert.equal((await api.POST(req('POST','commitments/settlements',{body}))).status,201);
+ assert.equal((await api.POST(req('POST','commitments/settlements',{body}))).status,200);
+ assert.equal((await api.POST(req('POST','commitments/settlements',{body:{...body,idempotencyKey:'obs-chave-secreta-002',amountCents:0}}))).status,400);
+ assert.deepEqual(routeLogs.map(l=>[l.event,l.fields.operation,l.fields.status,l.fields.outcome]),[
+  ['api_operation_completed','settlements.create',201,'success'],['api_operation_completed','settlements.create',200,'replayed'],['api_operation_rejected','settlements.create',400,'rejected']]);
+ assert.doesNotMatch(JSON.stringify(routeLogs),/obs-chave|Member|member@|pix|amountCents/);
 });
