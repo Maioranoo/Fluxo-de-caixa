@@ -17,26 +17,28 @@ Escopo: análise e documentação. Produção não foi acessada e nenhuma migrat
   4. o que acontece quando uma migration falha: o deploy é abortado? o código sobe mesmo assim?
   5. se é possível aplicar migrations **antes** e separado do deploy do código.
 
-## 2. Riscos de reaplicação (0000 a 0011)
+## 2. Riscos de reaplicação (0000 a 0012)
 
 - **[confirmado]** Nenhuma migration é reexecutável:
   - a `0008` usa `ALTER TABLE ... ADD`, que falha se a coluna já existir;
   - a `0005` faz `PRAGMA foreign_keys=OFF` e recria tabelas;
-  - as demais usam `CREATE TABLE` e `CREATE INDEX` sem `IF NOT EXISTS`.
+  - as demais, incluindo a `0012`, usam `CREATE TABLE` e `CREATE INDEX` sem `IF NOT EXISTS`.
 - **[verificar]** Se a produção foi migrada manualmente no passado, sem registro na tabela de controle, um aplicador automático tentaria reaplicar 0000 a 0007 e falharia já na primeira. **Antes do deploy**, inventariar a produção só por leitura:
   - lista de tabelas, colunas e índices (`sqlite_master`, `pragma_table_info`);
   - conteúdo da tabela de controle de migrations;
-  - a partir disso, saber exatamente quais de 0000 a 0011 existem.
+  - a partir disso, saber exatamente quais de 0000 a 0012 existem.
 - **[confirmado]** O backup do app em produção grava `schemaVersion: 7`, sinal de que a família 0000 a 0007 é a esperada lá. O README pede explicitamente que a 0006 esteja aplicada.
 
-## 3. Dependências entre schema 11, código novo e código antigo
+## 3. Dependências entre schema 11/12, código novo e código antigo
 
 | Combinação | Resultado | Situação |
 |---|---|---|
 | Código novo com schema 7 | **Quebra.** O Resumo seleciona `categories.icon_key`/`color_key` (0008), e as somas de Resumo, Extrato e Relatórios consultam `commitment_settlements` e `settlement_reversals` (0010/0011): erro 500 na tela principal. Metas (0009) e Contas (0010) também falham. | [confirmado] |
 | Código antigo (`main`) com schema 11 | Funciona para os dados antigos, porque as migrations são aditivas. **Porém o backup do app deixa de funcionar:** o backup da `main` recusa tabelas desconhecidas (`snapshot.unknown`). | [confirmado] |
 | Código antigo com schema 11 **e com baixas ou estornos já gravados** | Lançamentos estornados voltam a contar (totais errados), lançamentos de baixa podem ser editados (o pago fica dessincronizado) e excluí-los dá 500 (FK `RESTRICT`). | [confirmado] |
-| Código novo com schema 11 | Situação esperada. | [confirmado] |
+| Código novo com schema 11 (sem a 0012) | Funciona. Requisições **sem** chave de idempotência (os formulários atuais) não consultam a tabela nova. Requisições **com** chave respondem 503 sem gravar. O backup gera versão 11. É o caso do D1 da revisão (5174). | [confirmado] |
+| Código novo com schema 12 | Situação esperada. A proteção contra duplicidade vale para quem envia a chave, e o backup gera versão 12. | [confirmado] |
+| Código antigo (`main`) com schema 12 | Lançamentos funcionam (a tabela é ignorada), mas o backup do app recusa a tabela desconhecida, como já acontece com 0009+. | [confirmado] |
 
 **Consequência para a ordem de implantação:** o backup pelo app (versão 7) precisa ser feito **antes** de aplicar as migrations. Entre aplicar as migrations e publicar o código novo, não há backup pelo app disponível. Essa janela deve ser curta.
 
@@ -46,15 +48,15 @@ Escopo: análise e documentação. Produção não foi acessada e nenhuma migrat
 2. Inventário só por leitura (item 2).
 3. Ensaio completo numa cópia descartável:
    - restaurar o backup versão 7 de produção num D1 local;
-   - aplicar 0008 a 0011 com o mesmo procedimento usado no D1 da revisão: um `db.batch` por migration, comparação de todas as linhas antes e depois, `integrity_check` e `foreign_key_check`;
-   - subir o código novo apontando para essa cópia e validar Resumo, Extrato, Relatórios, Metas, Contas e backup versão 11.
+   - aplicar 0008 a 0012 com o mesmo procedimento usado no D1 da revisão: um `db.batch` por migration, comparação de todas as linhas antes e depois, `integrity_check` e `foreign_key_check`;
+   - subir o código novo apontando para essa cópia e validar Resumo, Extrato, Relatórios, Metas, Contas e backup versão 12.
 4. **Janela curta de baixa movimentação.** As famílias são avisadas e evitam lançar durante a publicação.
 5. No dia, nesta ordem:
    1. backup pelo app (versão 7) e validação do arquivo, com contagens e hashes;
    2. marcar o ponto de restauração da plataforma (D1 Time Travel, se disponível no plano) **[verificar]**;
-   3. aplicar as migrations: pelo mecanismo do Sites, se ele aplicar de forma controlada; senão, manualmente na ordem 0008, 0009, 0010, 0011, uma de cada vez, conferindo integridade e linhas depois de cada uma;
+   3. aplicar as migrations: pelo mecanismo do Sites, se ele aplicar de forma controlada; senão, manualmente na ordem 0008, 0009, 0010, 0011, 0012, uma de cada vez, conferindo integridade e linhas depois de cada uma;
    4. publicar o código novo imediatamente;
-   5. teste rápido só de leitura e um backup versão 11 logo em seguida;
+   5. teste rápido só de leitura e um backup versão 12 logo em seguida;
    6. acompanhar logs (eventos `api_operation_failed`, `unexpected_error`) e respostas 5xx.
 
 ## 5. Rollback e recuperação financeira
@@ -88,7 +90,9 @@ Escopo: análise e documentação. Produção não foi acessada e nenhuma migrat
 **Proposta:** colunas `created_by_member_id` em `commitment_settlements` e `reversed_by_member_id` em `settlement_reversals`, preenchidas no servidor pela identidade autenticada. Exige migration aditiva (pode entrar na mesma 0012 da D3) e uma regra para o administrador sem vínculo com a família.
 
 ### D3. Idempotência de importações e lançamentos manuais
-Proposta completa em [IDEMPOTENCIA_LANCAMENTOS.md](IDEMPOTENCIA_LANCAMENTOS.md): tabela `request_idempotency`, migration 0012 aditiva. Exige aprovação do schema.
+**Etapa 1 implementada, aguardando aprovação:** migration `0012_request_idempotency.sql` e backend com chave opcional. Ver [IDEMPOTENCIA_LANCAMENTOS.md](IDEMPOTENCIA_LANCAMENTOS.md).
+
+A proteção só vale quando o cliente envia `idempotencyKey`, e os formulários ainda não enviam. A correção só fica completa depois da etapa de interface.
 
 ### D4. Alertas de metas por integrante
 **Hoje [confirmado]:** o recibo do alerta (`budget_alert_receipts`) é um por patamar por meta e **por família**. O primeiro integrante que vê o alerta "consome" o aviso, e os outros não o recebem. Alertas também não são reemitidos depois de um estorno (documentado em `BUDGET_ALERTS.md`).
@@ -123,5 +127,5 @@ O arquivo depende do `drizzle-kit`, que não está instalado, e as migrations do
 - [ ] Decisões D1 a D7 tomadas. Para as que exigem migration, decidir se entram antes da primeira publicação.
 - [ ] Ensaio completo numa cópia do backup de produção (item 4.3).
 - [ ] Janela combinada, backup versão 7 validado e ponto de restauração marcado.
-- [ ] Migrations aplicadas e verificadas, código publicado em seguida, teste rápido e backup versão 11.
+- [ ] Migrations aplicadas e verificadas, código publicado em seguida, teste rápido e backup versão 12.
 - [ ] Política de rollback aprovada (D5).

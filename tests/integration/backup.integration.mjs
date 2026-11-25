@@ -46,8 +46,8 @@ after(async () => { if (mf) await mf.dispose(); });
 
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
-  assert.equal(backup.schemaVersion, 11);
-  assert.equal(Object.keys(backup.counts).length, 15);
+  assert.equal(backup.schemaVersion, 12);
+  assert.equal(Object.keys(backup.counts).length, 16);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
   assert.equal(backup.counts.expenses, 3);

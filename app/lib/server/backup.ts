@@ -3,16 +3,16 @@ import * as schema from "../../../db/schema.ts";
 import { parseCategoryAppearance } from "../category-appearance.ts";
 
 // Explicit registry: never silently omit a new application table.
-const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits, schema.monthlyBudgets, schema.budgetAlertReceipts, schema.commitments, schema.commitmentSettlements, schema.settlementReversals];
+const tables = [schema.households, schema.householdMembers, schema.categories, schema.paymentMethods, schema.importBatches, schema.categoryRules, schema.importBatchCategories, schema.expenses, schema.incomes, schema.requestRateLimits, schema.monthlyBudgets, schema.budgetAlertReceipts, schema.commitments, schema.commitmentSettlements, schema.settlementReversals, schema.requestIdempotency];
 export const BACKUP_TABLES = tables.map(table => {
   const config = getTableConfig(table);
   return { name: config.name, columns: config.columns.map(c => ({ name: c.name, integer: c.getSQLType() === "integer", required: c.notNull })) };
 });
-type BackupSchemaVersion = 7 | 8 | 9 | 10 | 11;
-export const BACKUP_SCHEMA_VERSION = 11 as const;
-const BACKUP_SCHEMA_VERSIONS: readonly BackupSchemaVersion[] = [7,8,9,10,11];
+type BackupSchemaVersion = 7 | 8 | 9 | 10 | 11 | 12;
+export const BACKUP_SCHEMA_VERSION = 12 as const;
+const BACKUP_SCHEMA_VERSIONS: readonly BackupSchemaVersion[] = [7,8,9,10,11,12];
 // Additive tables per schema version; older backups simply have no rows for them.
-const tablesSince: Record<string, BackupSchemaVersion> = { monthly_budgets: 9, budget_alert_receipts: 9, commitments: 10, commitment_settlements: 10, settlement_reversals: 11 };
+const tablesSince: Record<string, BackupSchemaVersion> = { monthly_budgets: 9, budget_alert_receipts: 9, commitments: 10, commitment_settlements: 10, settlement_reversals: 11, request_idempotency: 12 };
 const includesTable = (version: BackupSchemaVersion, name: string) => version >= (tablesSince[name] ?? 7);
 const tablesForVersion = (version: BackupSchemaVersion) => BACKUP_TABLES.filter(table=>includesTable(version,table.name)).map(table => version === 7 && table.name === "categories"
   ? { ...table, columns: table.columns.filter(column => column.name !== "icon_key" && column.name !== "color_key") }
@@ -61,8 +61,18 @@ export function backupSnapshotSql(version: BackupSchemaVersion = BACKUP_SCHEMA_V
     SELECT CASE WHEN length(CAST(payload AS BLOB)) <= ${BACKUP_MAX_BYTES} THEN payload ELSE NULL END AS payload FROM snapshot`;
 }
 
-async function readSnapshot(db: BackupDatabase): Promise<Snapshot> {
-  const result = await db.prepare(backupSnapshotSql()).first<{ payload: string | null }>();
+/**
+ * Schema of the live database. Migration 0012 is additive and may not be applied yet (e.g. the local review
+ * database): without `request_idempotency` the snapshot is a complete schema-11 backup, so backups keep working
+ * before, during and after that migration. Any other drift is still refused by validateSnapshot (`unknown`).
+ */
+export async function liveBackupSchemaVersion(db: BackupDatabase): Promise<BackupSchemaVersion> {
+  const row = await db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='request_idempotency'").first<{ n: number }>();
+  return Number(row?.n) === 1 ? 12 : 11;
+}
+
+async function readSnapshot(db: BackupDatabase, version: BackupSchemaVersion): Promise<Snapshot> {
+  const result = await db.prepare(backupSnapshotSql(version)).first<{ payload: string | null }>();
   if (!result?.payload || new TextEncoder().encode(result.payload).byteLength > BACKUP_MAX_BYTES) throw new BackupError("O banco excede o limite seguro deste exportador. Nenhum backup parcial foi gerado.", 413);
   return JSON.parse(result.payload) as Snapshot;
 }
@@ -110,6 +120,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = BAC
     ...(version>=9 ? [["monthly_budgets","household_id","households"],["monthly_budgets","category_id","categories"],["budget_alert_receipts","budget_id","monthly_budgets"]] as [string,string,string][] : []),
     ...(version>=10 ? [["commitments","household_id","households"],["commitments","category_id","categories"],["commitment_settlements","commitment_id","commitments"],["commitment_settlements","household_id","households"],["commitment_settlements","expense_id","expenses"],["commitment_settlements","income_id","incomes"]] as [string,string,string][] : []),
     ...(version>=11 ? [["settlement_reversals","settlement_id","commitment_settlements"],["settlement_reversals","household_id","households"]] as [string,string,string][] : []),
+    ...(version>=12 ? [["request_idempotency","household_id","households"],["request_idempotency","import_batch_id","import_batches"],["request_idempotency","expense_id","expenses"],["request_idempotency","income_id","incomes"]] as [string,string,string][] : []),
   ];
   for (const [table, column, parent] of refs) for (const record of indexed.get(table)!.values()) {
     if (record[column] === null) continue;
@@ -135,6 +146,7 @@ function validateSnapshot(snapshot: Snapshot, version: BackupSchemaVersion = BAC
     }
   }
   if (version>=10) validateCommitments(indexed, version);
+  if (version>=12) validateIdempotency(indexed);
   const sequences = new Set<string>();
   for (const pair of snapshot.sequences) {
     if (pair.length !== 2 || !BACKUP_TABLES.some(t => t.name === pair[0]) || sequences.has(pair[0]!) || !/^\d+$/.test(pair[1] ?? "") || BigInt(pair[1]!) >= 2n ** 63n) throw new BackupError("Sequência inválida.");
@@ -182,12 +194,29 @@ function validateCommitments(indexed: Map<string, Map<string, Record<string, Cel
   }
 }
 
+// Same rules as drizzle/0012_request_idempotency.sql.
+function validateIdempotency(indexed: Map<string, Map<string, Record<string, Cell>>>) {
+  const keys = new Set<string>();
+  for (const r of indexed.get("request_idempotency")!.values()) {
+    if (!/^[0-9A-Za-z_-]{16,64}$/.test(r.idempotency_key ?? "") || !/^[0-9a-f]{64}$/.test(r.request_hash ?? "")) throw new BackupError("Chave de idempotência inválida.");
+    const shape = r.operation === "import.commit" ? r.expense_id === null && r.income_id === null && r.installment_group_id === null
+      : r.operation === "expense.create" ? r.import_batch_id === null && r.income_id === null
+      : r.operation === "income.create" ? r.import_batch_id === null && r.expense_id === null && r.installment_group_id === null : false;
+    if (!shape) throw new BackupError("Chave de idempotência inválida.");
+    const key = `${r.household_id}:${r.idempotency_key}`;
+    if (keys.has(key)) throw new BackupError("Chave de idempotência duplicada.");
+    keys.add(key);
+  }
+}
+
 export async function createBackup(db: BackupDatabase): Promise<Backup> {
-  const snapshot = await readSnapshot(db);
-  validateSnapshot(snapshot);
-  const counts = Object.fromEntries(BACKUP_TABLES.map(t => [t.name, snapshot.rows[t.name].length]));
-  const tableHashes = Object.fromEntries(await Promise.all(BACKUP_TABLES.map(async t => [t.name, await backupHash(snapshot.rows[t.name])])));
-  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion: BACKUP_SCHEMA_VERSION, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
+  const schemaVersion = await liveBackupSchemaVersion(db);
+  const snapshot = await readSnapshot(db, schemaVersion);
+  validateSnapshot(snapshot, schemaVersion);
+  const included = tablesForVersion(schemaVersion);
+  const counts = Object.fromEntries(included.map(t => [t.name, snapshot.rows[t.name].length]));
+  const tableHashes = Object.fromEntries(await Promise.all(included.map(async t => [t.name, await backupHash(snapshot.rows[t.name])])));
+  const body = { format: "financas-familia-backup" as const, version: 1 as const, schemaVersion, createdAt: new Date().toISOString(), snapshot, counts, tableHashes, schemaHash: await backupHash([snapshot.definitions, snapshot.info]) };
   const backup = { ...body, integrity: await backupHash(body) };
   if (new TextEncoder().encode(JSON.stringify(backup)).byteLength > BACKUP_MAX_BYTES) throw new BackupError("Backup excede o limite seguro.", 413);
   return backup;
@@ -227,12 +256,16 @@ async function compatibleDestinationHash(target: Snapshot, version: BackupSchema
 // Target must be freshly initialized and exclusively owned by the local tool.
 export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: string) {
   const backup = await validateBackup(text);
-  const target = await readSnapshot(db);
-  validateSnapshot(target);
+  const targetVersion = await liveBackupSchemaVersion(db);
+  // Older backups restore into a newer schema (additive tables stay empty); never the other way around.
+  if (backup.schemaVersion > targetVersion) throw new BackupError("Backup mais novo que o banco de destino. Aplique as migrations pendentes no destino local antes de restaurar.");
+  const target = await readSnapshot(db, targetVersion);
+  validateSnapshot(target, targetVersion);
+  const targetTables = tablesForVersion(targetVersion);
   if (Object.values(target.rows).some(rows => rows.length)) throw new BackupError("Restauração exige banco local vazio; mesclagem não é permitida.");
   const expectedSchemaHash = await compatibleDestinationHash(target,backup.schemaVersion);
   if (backup.schemaHash !== expectedSchemaHash) throw new BackupError("Schema do destino incompatível.");
-  const restoredRows = Object.fromEntries(BACKUP_TABLES.map(table => {
+  const restoredRows = Object.fromEntries(targetTables.map(table => {
     const sourceColumns = backup.snapshot.columnOrder[table.name] ?? [];
     return [table.name,(backup.snapshot.rows[table.name] ?? []).map(row=>table.columns.map(column=>{
       const index = sourceColumns.indexOf(column.name);
@@ -241,7 +274,7 @@ export async function restoreIntoEmptyLocalDatabase(db: BackupDatabase, text: st
   }));
   const statements = [];
   // Bounded JSON payloads avoid a statement per row and D1 bind-variable limits.
-  for (const table of BACKUP_TABLES) {
+  for (const table of targetTables) {
     const rows = restoredRows[table.name];
     for (let start = 0; start < rows.length; start += 50) {
       const expressions = table.columns.map((c, i) => c.integer ? `CAST(json_extract(value,'$[${i}]') AS INTEGER)` : `json_extract(value,'$[${i}]')`);

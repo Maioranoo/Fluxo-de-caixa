@@ -82,6 +82,6 @@ test('D1: integridade final, orçamento só com lançamentos efetivos e backup 1
  const effective=(await db.prepare(`SELECT COALESCE(SUM(e.amount_cents),0) n FROM expenses e WHERE e.household_id=1 AND e.category_id=101 AND substr(e.occurred_at,1,7)='2026-11' AND NOT EXISTS(SELECT 1 FROM commitment_settlements s JOIN settlement_reversals r ON r.settlement_id=s.id WHERE s.expense_id=e.id)`).first()).n;
  assert.equal((await readBudgets(db,1,'2026-11')).budgets[0].consumedCents,effective);
  assert.equal((await db.prepare('PRAGMA quick_check').first()).quick_check,'ok');assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
- const backup=await createBackup(db);assert.equal(backup.schemaVersion,11);assert.equal(backup.counts.settlement_reversals,(await db.prepare('SELECT count(*) n FROM settlement_reversals').first()).n);
+ const backup=await createBackup(db);assert.equal(backup.schemaVersion,12);assert.equal(backup.counts.settlement_reversals,(await db.prepare('SELECT count(*) n FROM settlement_reversals').first()).n);
  assert.equal((await restoreIntoEmptyLocalDatabase(target,JSON.stringify(backup))).verified,true);assert.deepEqual((await createBackup(target)).snapshot,backup.snapshot);
 });

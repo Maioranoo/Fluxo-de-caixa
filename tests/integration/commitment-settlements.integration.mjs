@@ -96,7 +96,7 @@ test('D1: integridade final, orçamentos/alertas refletem pagamentos e backup 11
  const consumed=(await db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM expenses WHERE household_id=1 AND category_id=101 AND substr(occurred_at,1,7)='2026-11'").first()).n;
  assert.equal((await readBudgets(db,1,'2026-11')).budgets[0].consumedCents,consumed);
  const alerts=await registerBudgetAlerts(db,1,'2026-11');assert.ok(Array.isArray(alerts.alerts));
- const backup=await createBackup(db);assert.equal(backup.schemaVersion,11);assert.equal(backup.counts.commitment_settlements,(await counts()).settlements);assert.equal(backup.counts.expenses,(await counts()).expenses);
+ const backup=await createBackup(db);assert.equal(backup.schemaVersion,12);assert.equal(backup.counts.commitment_settlements,(await counts()).settlements);assert.equal(backup.counts.expenses,(await counts()).expenses);
  assert.equal((await restoreIntoEmptyLocalDatabase(target,JSON.stringify(backup))).verified,true);
  assert.deepEqual((await createBackup(target)).snapshot,backup.snapshot);
 });

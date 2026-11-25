@@ -201,3 +201,23 @@ export const settlementReversals = sqliteTable("settlement_reversals", {
   uniqueIndex("idx_reversals_settlement").on(t.settlementId),
   uniqueIndex("idx_reversals_idempotency").on(t.householdId,t.idempotencyKey),
 ]);
+
+// Server-side idempotency of manual entries and import commits (drizzle/0012_request_idempotency.sql).
+// Written in the same atomic batch as the entries; only queried when a request carries an idempotency key.
+export const requestIdempotency = sqliteTable("request_idempotency", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  householdId: integer("household_id").notNull().references(() => households.id),
+  idempotencyKey: text("idempotency_key").notNull(),
+  operation: text("operation").$type<"import.commit" | "expense.create" | "income.create">().notNull(),
+  requestHash: text("request_hash").notNull(),
+  importBatchId: integer("import_batch_id").references(() => importBatches.id, { onDelete: "set null" }),
+  expenseId: integer("expense_id").references(() => expenses.id, { onDelete: "set null" }),
+  incomeId: integer("income_id").references(() => incomes.id, { onDelete: "set null" }),
+  installmentGroupId: text("installment_group_id"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t => [
+  uniqueIndex("idx_request_idempotency_key").on(t.householdId,t.idempotencyKey),
+  index("idx_request_idempotency_import_batch").on(t.importBatchId).where(sql`${t.importBatchId} IS NOT NULL`),
+  index("idx_request_idempotency_expense").on(t.expenseId).where(sql`${t.expenseId} IS NOT NULL`),
+  index("idx_request_idempotency_income").on(t.incomeId).where(sql`${t.incomeId} IS NOT NULL`),
+]);

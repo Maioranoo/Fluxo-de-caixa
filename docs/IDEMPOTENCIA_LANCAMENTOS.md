@@ -1,106 +1,111 @@
-# Idempotência de importações e lançamentos manuais (proposta)
+# Idempotência de importações e lançamentos manuais
 
-Situação: **proposta para aprovação**. Nada desta proposta foi implementado. Nenhuma migration foi criada ou aplicada, e o código atual não consulta tabelas novas.
+Situação: **Etapa 1 (infraestrutura e backend) implementada, aguardando aprovação.** A proteção só vale para requisições que enviam `idempotencyKey`. **Os formulários atuais ainda não enviam a chave**, então a correção **não está completa** até a etapa de interface. A migration `0012` foi criada e testada somente em D1 descartável. Ela **não** foi aplicada no D1 da revisão (porta 5174) nem em produção.
 
-## Problema confirmado
+## Problema
 
-Os testes `tests/idempotency-gap-reproduction.test.mjs`, marcados como `todo`, reproduzem o problema num banco SQLite descartável em memória. Eles falham hoje, documentando a falha, sem quebrar a suíte.
+Repetir uma operação (timeout, resposta perdida, clique duplicado, dois dispositivos) gravava tudo de novo:
 
-| Operação | O que acontece num retry com o mesmo conteúdo |
+| Operação | Sem chave (formulários atuais) | Com chave (Etapa 1) |
+|---|---|---|
+| Confirmar importação (`POST /api/imports`) | Segundo lote inteiro | Lote original devolvido, nada gravado |
+| Criar despesa (`POST /api/finance`, `type: "expense"`) | Segundo gasto | Mesmo gasto devolvido |
+| Criar compra parcelada | Todas as parcelas de novo (3 viram 6) | Mesmas parcelas devolvidas |
+| Criar receita (`POST /api/finance`, `type: "income"`) | Segunda receita | Mesma receita devolvida |
+
+O caminho sem chave continua coberto pelos três testes `todo` de `tests/idempotency-gap-reproduction.test.mjs`. Eles falham de propósito até a interface enviar a chave.
+
+## Migration 0012 (`drizzle/0012_request_idempotency.sql`)
+
+Uma tabela nova, `request_idempotency`, aditiva:
+- nenhuma tabela existente é alterada;
+- nenhum registro é criado para operações históricas.
+
+| Coluna | Uso |
 |---|---|
-| Confirmar importação (`POST /api/imports`) | Um segundo lote inteiro é gravado: `import_batches` mais todas as despesas, somando em dobro na competência. |
-| Criar despesa (`POST /api/finance`, `type: "expense"`) | Um segundo gasto é gravado. |
-| Criar compra parcelada | Todas as parcelas são gravadas de novo (3 viram 6). |
-| Criar receita (`POST /api/finance`, `type: "income"`) | Mesmo comportamento da despesa. Foi verificado no código; não há teste próprio. |
+| `household_id` | Família (FK). A chave é única **por família**: `UNIQUE(household_id, idempotency_key)`. |
+| `idempotency_key` | Escolhida pelo cliente por intenção, formato `[0-9A-Za-z_-]{16,64}`, o mesmo das baixas e estornos. |
+| `operation` | `import.commit`, `expense.create` ou `income.create`. |
+| `request_hash` | SHA-256 do conteúdo **normalizado** (detecta reuso da chave com outros dados). |
+| `import_batch_id` / `expense_id` / `income_id` | Resultado original, com `ON DELETE SET NULL`. |
+| `installment_group_id` | Resultado de uma compra parcelada (todas as parcelas). |
 
-**Causas:**
-- A importação gera o identificador do lote no servidor (`randomSafeId()`) a cada requisição. Nada liga um retry à requisição original.
-- `idx_import_batches_household_hash` (`0005`) e `idx_expenses_household_fingerprint` não são UNIQUE. São heurísticas de aviso na prévia, não garantias. Também não poderiam virar UNIQUE: o mesmo arquivo pode ser importado de propósito em outra competência, e duas compras iguais no mesmo dia são legítimas.
-- Criar lançamento manual não tem chave alguma. Hoje a única proteção é o botão desabilitado no navegador, que não cobre resposta perdida, timeout, recarregamento nem dois dispositivos.
+Um `CHECK` restringe quais referências cada operação pode ter.
 
-Uma correção feita só no navegador seria uma falsa garantia, por isso não foi feita.
+**Por que esta modelagem:**
+- É uma tabela só para as três operações, com o mesmo contrato, sem `ALTER` em `expenses`, `incomes` ou `import_batches`.
+- O índice único decide as corridas dentro da transação, como já acontece em 0010 e 0011.
+- `ON DELETE SET NULL` mantém a chave quando o lançamento ou o lote é excluído depois. Um reenvio tardio responde "já processado" e não recria nada.
+- O hash do arquivo **não** é chave: importar o mesmo arquivo de novo, com outra chave ou sem chave, continua permitido.
 
-## Menor solução robusta
+## Contrato da API (retrocompatível)
 
-O modelo é o mesmo já aprovado para as baixas (0010) e os estornos (0011): uma **chave de idempotência escolhida pelo cliente por intenção**, reutilizada em todas as tentativas e **persistida no servidor na mesma transação** que os lançamentos.
+- **Sem `idempotencyKey`:** comportamento idêntico ao anterior, sem campos novos na resposta. A tabela nova **não é consultada**, então funciona no schema 11.
+- **Chave em formato inválido:** `400`, nada gravado.
+- **Primeira vez com a chave:** `201`, com a mesma resposta de antes e mais `replayed: false`.
+- **Mesma chave e mesmo conteúdo:** `200` com `replayed: true` e as referências originais (`expenses`, `income` ou `batch`), sem gravar nada.
+  - Se o lançamento foi excluído depois: `expenses: []`, `income: null` ou `batch: null`, e nada é recriado.
+- **Mesma chave com outro conteúdo ou outra operação:** `409`, nada gravado.
+- **Chave enviada a um banco sem a 0012:** `503`, nada gravado. A rota falha fechada: nunca grava sem a proteção pedida.
 
-### Migration 0012 (aditiva; só criar após aprovação)
+O hash usa só o conteúdo normalizado, calculado antes das validações que dependem do banco:
+- **despesa:** valor em centavos, descrição, categoria, pagamento, integrante, data e parcelas pedidas;
+- **receita:** valor em centavos, descrição, categoria, integrante e data;
+- **importação:** a prévia validada inteira, antes de resolver as categorias novas (cujos ids mudam a cada tentativa).
 
-```sql
--- Proposta. Não aplicar sem aprovação.
-CREATE TABLE `request_idempotency` (
- `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
- `household_id` integer NOT NULL REFERENCES `households`(`id`),
- `idempotency_key` text NOT NULL CHECK (length(`idempotency_key`) BETWEEN 16 AND 64 AND `idempotency_key` NOT GLOB '*[^0-9A-Za-z_-]*'),
- `operation` text NOT NULL CHECK (`operation` IN ('import.commit','expense.create','income.create')),
- `request_hash` text NOT NULL CHECK (length(`request_hash`)=64),
- `import_batch_id` integer REFERENCES `import_batches`(`id`) ON DELETE SET NULL,
- `expense_id` integer REFERENCES `expenses`(`id`) ON DELETE SET NULL,
- `income_id` integer REFERENCES `incomes`(`id`) ON DELETE SET NULL,
- `installment_group_id` text,
- `created_at` text NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE UNIQUE INDEX `idx_request_idempotency_key` ON `request_idempotency` (`household_id`,`idempotency_key`);
-```
+## Atomicidade e concorrência
 
-**Por que uma tabela única e separada:**
-- Não altera `expenses`, `incomes` nem `import_batches`, que são grandes e antigas. É só uma tabela nova, sem `ALTER` nas tabelas existentes.
-- Atende as três operações com o mesmo contrato.
-- O código antigo ignora a tabela, então funciona com o schema 12.
-- `ON DELETE SET NULL` preserva a chave quando o lançamento é excluído depois. Um retry tardio responde "já processado" em vez de recriar o gasto.
+1. Com a chave, o servidor procura a chave na família. Se ela existir, responde `200` (mesmo hash) ou `409` (hash diferente) sem validar nem gravar. Por isso, um timeout seguido de reenvio é reconhecido mesmo se algo mudou depois da primeira gravação.
+2. Se a chave não existir, a linha de `request_idempotency` entra **no mesmo `db.batch`** dos lançamentos:
+   - **importação:** logo depois do `import_batches`, antes de categorias, despesas e regras;
+   - **despesa simples e receita:** depois do lançamento, com `last_insert_rowid()`;
+   - **parcelas:** depois de todos os lotes de inserção, com o `installment_group_id`.
+3. O `batch` do D1 é uma transação. Em duas requisições simultâneas com a mesma chave, o índice único faz uma falhar **inteira**: nenhuma parcela, categoria ou regra aprendida fica para trás.
+4. Depois de uma falha, a rota **consulta a chave**, sem interpretar a mensagem do banco:
+   - se encontrar a chave, responde `200` ou `409`;
+   - se não encontrar, a falha foi outra, a rota responde `500` e o reenvio com a mesma chave é seguro.
 
-### Contrato da API (retrocompatível)
+Como verificado em D1 real (Miniflare), detalhes em `tests/integration/request-idempotency.integration.mjs`:
+- **rajadas:** 10 requisições simultâneas por operação gravam exatamente uma vez (um `201` e nove `200`): despesa, receita, 12 parcelas e uma importação que cria uma categoria nova;
+- **falhas no meio do lote:** uma importação com categoria nova e regra aprendida, e uma compra em 24 parcelas (3 lotes de inserção), não deixam nada gravado, nem a chave, e o reenvio conclui uma vez;
+- **mesma chave com conteúdo diferente, em paralelo com a original:** um `201` e um `409`.
 
-- O campo `idempotencyKey` passa a ser aceito em `POST /api/imports` e em `POST /api/finance` (`expense` e `income`). Formato: `[0-9A-Za-z_-]{16,64}`, o mesmo das baixas.
-- **Sem chave:** comportamento atual, para clientes antigos durante a transição. Quando todos os clientes enviarem a chave, ela pode virar obrigatória.
-- **Com chave, primeira vez:** `201`.
-- **Mesma chave e mesmo conteúdo:** `200` com `replayed: true` e as referências originais, sem gravar nada.
-- **Mesma chave com conteúdo diferente:** `409` ("chave já usada com dados diferentes").
+## Backup e restauração
 
-### Atomicidade e concorrência
+- O exportador detecta o schema do banco:
+  - com `request_idempotency`, gera **backup 12**, incluindo a tabela;
+  - sem ela, gera **backup 11** completo, como antes. Por isso o backup continua funcionando no D1 da revisão, que segue no schema 11.
+- A validação aceita backups 7 a 12. A versão 12 confere formato da chave e do hash, forma por operação, chave única por família e vínculos com família, lote, despesa e receita, mesmo se os hashes do arquivo forem recalculados.
+- A restauração aceita um backup **igual ou mais antigo** que o destino; as tabelas novas ficam vazias. Um backup 12 num destino 11 é recusado sem gravar.
+- **Atenção:** o código antigo (`main`, schema 11) recusa um banco com a tabela nova, que trata como tabela desconhecida. Depois da 0012 aplicada, só o código novo faz backup pelo app (ver `PREPARACAO_PUBLICACAO.md`).
 
-1. O servidor valida o corpo como hoje e calcula `request_hash`: SHA-256 do JSON canônico do corpo **já normalizado**, sem campos voláteis. Na importação, entram as linhas selecionadas com seus valores, datas, categorias, competência e modo.
-2. O primeiro comando do `db.batch` existente passa a ser `INSERT INTO request_idempotency (...)`. Os demais (lote, categorias novas, despesas, regras aprendidas) continuam iguais. Para receita e despesa, um `UPDATE request_idempotency SET expense_id/income_id=last_insert_rowid()` fecha o batch. Na compra parcelada, guarda-se o `installment_group_id`.
-3. O `db.batch` do D1 é uma transação. Se duas requisições com a mesma chave chegarem juntas, o índice UNIQUE faz uma delas falhar **inteira**, sem nenhum lançamento.
-4. Ao falhar, a rota **consulta a chave** (não interpreta a mensagem de erro do banco):
-   - linha com o mesmo hash: `200 replayed`;
-   - hash diferente: `409`;
-   - nenhuma linha: a falha foi outra, então `500`. O cliente reenvia com a mesma chave sem risco.
-5. Não há janela entre "verificar" e "gravar": a garantia vem do índice dentro da transação, como em 0010 e 0011.
+## Clientes antigos
 
-### Cliente
+Nada muda para quem não envia a chave: mesmas validações, mesmas respostas, sem campos novos e sem consulta à tabela nova. A garantia de não duplicar **exige** a chave. Hoje, nenhum formulário a envia.
 
-- **Importação:** a chave é gerada quando a conferência é confirmada (um arquivo e uma prévia formam uma intenção). Fica em memória e em `sessionStorage` por família e pessoa, no mesmo padrão já usado nas baixas (Etapa 4). Em caso de timeout ou resposta perdida, a tela mostra "Importação sem confirmação" com "Verificar" e "Reenviar com a mesma identificação". Não oferece descarte enquanto o resultado for incerto.
-- **Lançamento manual:** a chave é gerada ao abrir o formulário e renovada só depois de um sucesso ou de uma recusa definitiva (4xx na primeira tentativa). Um timeout mantém a chave.
-- **Verificação:** um `GET` opcional por chave (`/api/requests?key=`) devolve o estado sem efeito colateral. Opcionalmente, porque reenviar a mesma chave já é seguro.
+## Pendente para a etapa de interface
 
-### Retenção
+- **Gerar a chave por intenção:**
+  - **lançamento manual:** ao abrir o formulário;
+  - **importação:** ao confirmar a conferência;
+  - **renovação:** só depois de um sucesso ou de uma recusa definitiva.
+- **Guardar a chave enquanto o resultado for incerto:** em memória e no `sessionStorage` por família e pessoa, no padrão das baixas (`viewerKey`), para sobreviver a fechar, navegar e recarregar.
+- **Tratar as respostas:** `replayed: true` como sucesso, `409` como conflito e `503` como "tente mais tarde", sem oferecer descarte enquanto o resultado for incerto.
+- **Ao concluir:** converter os três testes `todo` (sem chave) em testes de interface que confirmem o envio da chave.
 
-As linhas são pequenas. A sugestão é mantê-las por pelo menos 90 dias, com limpeza indexada no mesmo job probabilístico que já limpa os limites de requisição. Retries depois de 90 dias não são um cenário real.
-
-### Fora do escopo (decisão de produto)
-
-Bloquear a importação do *mesmo conteúdo* com outra chave, ou seja, o mesmo arquivo importado de propósito duas vezes, é uma regra de negócio, não idempotência. A recomendação é manter o aviso atual da prévia e, opcionalmente, reavaliar no servidor os fingerprints já existentes, exigindo confirmação explícita por linha.
-
-## Testes necessários na implementação
-
-1. Converter os três testes `todo` em testes normais: retry de importação, de despesa e de parcelado com a mesma chave sem duplicar, com `200 replayed` e as mesmas referências.
-2. Mesma chave com outro conteúdo: `409`, sem nenhuma gravação.
-3. Concorrência: duas requisições simultâneas com a mesma chave geram exatamente um lote ou lançamento. Validar no D1 local (Miniflare), onde o `batch` é transacional.
-4. Falha no meio do batch (por exemplo, categoria inválida): nada gravado, nem a chave. O reenvio funciona.
-5. Lançamento excluído depois: retry com a chave antiga não recria.
-6. Isolamento: a mesma chave em famílias diferentes não colide, e uma família não descobre a chave de outra.
-7. Sem chave: comportamento idêntico ao atual (regressão).
-8. Backup e restauração: incluir `request_idempotency` como tabela da versão 12 em `BACKUP_TABLES` e na validação, aceitando backups 7 a 11 sem a tabela.
-9. Interface: timeout com o resultado gravado e com o resultado perdido, recarregamento e duas pessoas na mesma aba, como nas baixas.
+**Retenção:** as linhas são pequenas e não há limpeza automática nesta etapa. Uma limpeza indexada depois de 90 dias pode ser adicionada depois.
 
 ## Ordem segura de implantação
 
-1. Aprovar a proposta e o texto da migration.
-2. Ensaiar a 0012 numa cópia do backup local e de produção, comparando todas as linhas antes e depois e verificando integridade e chaves estrangeiras.
-3. Aplicar a 0012 **antes** do código que a usa. O código antigo continua funcionando com a tabela vazia.
-4. Publicar o servidor que aceita a chave sem exigi-la.
-5. Publicar o cliente que sempre envia a chave. Pode ser no mesmo deploy, porque o servidor já aceita.
+1. Aprovar esta etapa.
+2. Ensaiar a 0012 numa cópia do backup (local e de produção), comparando todas as linhas e verificando `integrity_check` e `foreign_key_check`.
+3. Aplicar a 0012 **junto com ou depois de** 0008 a 0011, e **antes** de publicar a interface que envia a chave.
+   - O servidor desta etapa funciona com ou sem a 0012 enquanto os clientes não enviam a chave.
+4. Publicar o servidor desta etapa.
+5. Publicar a interface que envia a chave (próxima etapa).
 6. Opcional, mais tarde: tornar a chave obrigatória.
 
-**Rollback:** voltar o código é seguro, porque o código antigo ignora a tabela. A tabela não precisa ser removida.
+**Rollback do código:**
+- seguro para os lançamentos;
+- o código antigo ignora a tabela, mas não consegue fazer backup com ela presente;
+- a tabela não precisa ser removida.

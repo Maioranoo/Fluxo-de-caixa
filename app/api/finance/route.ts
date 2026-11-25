@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { AccessError, requireHousehold } from "../../../db/tenancy";
-import { categories, categoryRules, commitmentSettlements, commitments, expenses, householdMembers, households, importBatches, incomes, paymentMethods, monthlyBudgets } from "../../../db/schema";
+import { categories, categoryRules, commitmentSettlements, commitments, expenses, householdMembers, households, importBatches, incomes, paymentMethods, monthlyBudgets, requestIdempotency } from "../../../db/schema";
 import { isCategoryKind, isValidDateInput, isValidMonthInput, normalizeCategoryName, normalizeDescription, normalizeImportedDescription, normalizePaymentName, parseInstallments, parseMoneyInput, parsePositiveSafeInteger } from "../../lib/validation";
 import { assertSameSite, readJsonObject } from "../security";
 import { normalizeMerchant } from "../../lib/imports/fingerprint.ts";
@@ -14,6 +14,7 @@ import { observabilityForRequest } from "../../lib/server/observability/runtime.
 import { InvalidCategoryAppearanceError, parseCategoryAppearance } from "../../lib/category-appearance.ts";
 import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
 import { saoPauloMonth } from "../../lib/server/sao-paulo-calendar.ts";
+import { IDEMPOTENCY_CONFLICT, IDEMPOTENCY_KEY_ERROR, IDEMPOTENCY_UNAVAILABLE, isMissingIdempotencyTable, parseIdempotencyKey, requestHash, sameRequest, type IdempotencyRecord } from "../../lib/server/request-idempotency.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request);
@@ -34,10 +35,17 @@ export async function POST(request: Request) {
   try {
     assertSameSite(request);
     const context = await requireHousehold(request), body = await readJsonObject(request), db = getDb();
+    // Optional idempotency key (expense and income creation). Without it the legacy behavior is unchanged.
+    const idempotency = (body.type === "expense" || body.type === "income") ? parseIdempotencyKey(body) : { ok: true as const, key: null };
+    if (!idempotency.ok) return invalid(IDEMPOTENCY_KEY_ERROR);
+    const key = idempotency.key;
     if (body.type === "income") {
       const [household] = await db.select({ allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1);
       if (!household?.allowIncome) return Response.json({ error: "Entradas não estão habilitadas para esta família." }, { status: 403 });
       const amountCents = parseMoneyInput(body.amount), categoryId = parsePositiveSafeInteger(body.categoryId), description = normalizeDescription(body.description);
+      // Normalized content only, computed before database validations so a retry is recognized even if they changed.
+      const hash = key ? await requestHash("income.create", { amountCents, description, categoryId, person: body.person ?? null, occurredAt: body.occurredAt ?? null }) : null;
+      if (key && hash) { const previous = await findIdempotency(db, context.householdId, key); if (previous) return replayIncome(db, context.householdId, previous, hash, logger, started); }
       const [ownedCategory] = categoryId ? await db.select({ id: categories.id, name: categories.name }).from(categories).where(and(eq(categories.id, categoryId), eq(categories.householdId, context.householdId), eq(categories.kind, "income"))).limit(1) : [];
       const allowedPeople = await db.select({ name: householdMembers.displayName }).from(householdMembers).where(eq(householdMembers.householdId, context.householdId));
       if (!amountCents) return invalid("Informe um valor entre R$ 0,01 e R$ 999.999.999,99, com no máximo dois centavos.");
@@ -45,9 +53,15 @@ export async function POST(request: Request) {
       if (!ownedCategory) return invalid("Selecione uma categoria de entrada válida.");
       if (!isValidDateInput(body.occurredAt)) return invalid("Selecione uma data válida entre 2000 e 2200.");
       if (typeof body.person !== "string" || !allowedPeople.some(person => person.name === body.person)) return invalid("Selecione um integrante válido.");
-      const [income] = await db.insert(incomes).values({ householdId: context.householdId, amountCents, description, categoryId, person: body.person, occurredAt: body.occurredAt as string }).returning({ id: incomes.id, amountCents: incomes.amountCents, description: incomes.description, categoryId: incomes.categoryId, person: incomes.person, occurredAt: incomes.occurredAt });
+      const insertIncome = db.insert(incomes).values({ householdId: context.householdId, amountCents, description, categoryId, person: body.person, occurredAt: body.occurredAt as string }).returning(incomeColumns);
+      let income: { id: number; amountCents: number; description: string; categoryId: number | null; person: string; occurredAt: string };
+      if (key && hash) {
+        // ONE atomic batch: the income and its key are committed together or not at all.
+        try { [[income]] = await db.batch([insertIncome, db.insert(requestIdempotency).values({ householdId: context.householdId, idempotencyKey: key, operation: "income.create", requestHash: hash, incomeId: sql`last_insert_rowid()` })]); }
+        catch (error) { const previous = await findIdempotency(db, context.householdId, key); if (previous) return replayIncome(db, context.householdId, previous, hash, logger, started); throw error; }
+      } else [income] = await insertIncome;
       logger.info("income_created", { operation: "income.create", outcome: "success", durationMs: performance.now() - started });
-      return Response.json({ income: { ...income, category: ownedCategory.name } }, { status: 201 });
+      return Response.json({ income: { ...income, category: ownedCategory.name }, ...(key ? { replayed: false } : {}) }, { status: 201 });
     }
     if (body.type === "category") {
       const appearance = parseCategoryAppearance(body);
@@ -75,6 +89,8 @@ export async function POST(request: Request) {
     }
     if (body.type !== "expense") return invalid("Tipo de lançamento inválido.");
     const amountCents = parseMoneyInput(body.amount), categoryId = parsePositiveSafeInteger(body.categoryId), description = normalizeDescription(body.description);
+    const hash = key ? await requestHash("expense.create", { amountCents, description, categoryId, paymentMethod: body.paymentMethod ?? null, person: body.person ?? null, occurredAt: body.occurredAt ?? null, installments: String(body.installments ?? "1") }) : null;
+    if (key && hash) { const previous = await findIdempotency(db, context.householdId, key); if (previous) return replayExpense(db, context.householdId, previous, hash, logger, started); }
     const [[ownedPayment], [ownedCategory], allowedPeople] = await db.batch([
       db.select().from(paymentMethods).where(and(eq(paymentMethods.key, typeof body.paymentMethod === "string" ? body.paymentMethod : ""), eq(paymentMethods.householdId, context.householdId))).limit(1),
       db.select({ id: categories.id, name: categories.name }).from(categories).where(and(eq(categories.id, categoryId ?? -1), eq(categories.householdId, context.householdId), eq(categories.kind, "expense"))).limit(1),
@@ -94,10 +110,18 @@ export async function POST(request: Request) {
     const installmentGroupId = installmentCount > 1 ? crypto.randomUUID() : null;
     const rows = Array.from({ length: installmentCount }, (_, index) => ({ householdId: context.householdId, installmentGroupId, amountCents: baseAmount + (index < remainder ? 1 : 0), description: installmentCount > 1 ? `${description} (${index + 1}/${installmentCount})` : description, categoryId: ownedCategory?.id ?? null, paymentMethod: body.paymentMethod as string, person: body.person as string, occurredAt: addMonths(body.occurredAt as string, index) }));
     const insertStatements = chunkD1InsertValues(rows, 8).map(chunk => db.insert(expenses).values(chunk).returning());
-    const created = (await db.batch(insertStatements as unknown as Parameters<typeof db.batch>[0])).flat();
+    // With a key, the key row joins the SAME batch: every installment and the key commit together or none does.
+    // A single expense is referenced by id; an installment set by its group id.
+    const keyStatement = key && hash ? [db.insert(requestIdempotency).values({ householdId: context.householdId, idempotencyKey: key, operation: "expense.create", requestHash: hash, expenseId: installmentGroupId ? null : sql`last_insert_rowid()`, installmentGroupId })] : [];
+    let created: (typeof expenses.$inferSelect)[];
+    try { created = (await db.batch([...insertStatements, ...keyStatement] as unknown as Parameters<typeof db.batch>[0])).slice(0, insertStatements.length).flat() as (typeof expenses.$inferSelect)[]; }
+    catch (error) { if (key && hash) { const previous = await findIdempotency(db, context.householdId, key); if (previous) return replayExpense(db, context.householdId, previous, hash, logger, started); } throw error; }
     logger.info("expense_created", { operation: "expense.create", outcome: "success", durationMs: performance.now() - started, count: created.length });
-    return Response.json({ expenses: created.map(item => ({ ...item, category: ownedCategory?.name ?? null })), installments: installmentCount, affectedMonths:affectedBudgetMonths(created) }, { status: 201 });
-  } catch (error) { return accessResponse(error, logger, started); }
+    return Response.json({ expenses: created.map(item => ({ ...item, category: ownedCategory?.name ?? null })), installments: installmentCount, affectedMonths:affectedBudgetMonths(created), ...(key ? { replayed: false } : {}) }, { status: 201 });
+  } catch (error) {
+    if (isMissingIdempotencyTable(error)) return Response.json({ error: IDEMPOTENCY_UNAVAILABLE }, { status: 503 });
+    return accessResponse(error, logger, started);
+  }
 }
 
 export async function PATCH(request: Request) {
@@ -250,6 +274,29 @@ export async function DELETE(request: Request) {
 
 function accessResponse(error: unknown, logger?: ReturnType<typeof observabilityForRequest>["logger"], started = performance.now()) { if (error instanceof InvalidCategoryAppearanceError) return invalid(error.message); if (error instanceof AccessError) return Response.json({ error: error.message }, { status: error.status, headers: error.headers }); if (logger && markErrorObserved(error)) logger.error("unexpected_error", { operation: "finance.request", status: 500, durationMs: performance.now() - started, ...(error instanceof Error ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack } : {}) }); return Response.json({ error: "Não foi possível acessar os dados agora." }, { status: 500 }); }
 function invalid(error: string) { return Response.json({ error }, { status: 400 }); }
+const incomeColumns = { id: incomes.id, amountCents: incomes.amountCents, description: incomes.description, categoryId: incomes.categoryId, person: incomes.person, occurredAt: incomes.occurredAt };
+type Logger = ReturnType<typeof observabilityForRequest>["logger"];
+// Only reached when the request carries an idempotency key; always scoped to the caller's family.
+async function findIdempotency(db: ReturnType<typeof getDb>, householdId: number, key: string): Promise<IdempotencyRecord | null> {
+  const [record] = await db.select({ operation: requestIdempotency.operation, requestHash: requestIdempotency.requestHash, importBatchId: requestIdempotency.importBatchId, expenseId: requestIdempotency.expenseId, incomeId: requestIdempotency.incomeId, installmentGroupId: requestIdempotency.installmentGroupId })
+    .from(requestIdempotency).where(and(eq(requestIdempotency.householdId, householdId), eq(requestIdempotency.idempotencyKey, key))).limit(1);
+  return record ?? null;
+}
+/** Original result of an already committed income; nothing is written. Deleted later → `income: null`, never recreated. */
+async function replayIncome(db: ReturnType<typeof getDb>, householdId: number, record: IdempotencyRecord, hash: string, logger: Logger, started: number) {
+  if (!sameRequest(record, "income.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT }, { status: 409 });
+  const [income] = record.incomeId ? await db.select({ ...incomeColumns, category: categories.name }).from(incomes).leftJoin(categories, and(eq(incomes.categoryId, categories.id), eq(categories.householdId, householdId))).where(and(eq(incomes.id, record.incomeId), eq(incomes.householdId, householdId))).limit(1) : [];
+  logger.info("income_created", { operation: "income.create", outcome: "replayed", durationMs: performance.now() - started });
+  return Response.json({ income: income ?? null, replayed: true }, { status: 200 });
+}
+/** Original result of an already committed expense or installment set; nothing is written. */
+async function replayExpense(db: ReturnType<typeof getDb>, householdId: number, record: IdempotencyRecord, hash: string, logger: Logger, started: number) {
+  if (!sameRequest(record, "expense.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT }, { status: 409 });
+  const scope = record.installmentGroupId ? eq(expenses.installmentGroupId, record.installmentGroupId) : record.expenseId ? eq(expenses.id, record.expenseId) : null;
+  const rows = scope ? await db.select({ ...getTableColumns(expenses), category: categories.name }).from(expenses).leftJoin(categories, and(eq(expenses.categoryId, categories.id), eq(categories.householdId, householdId))).where(and(eq(expenses.householdId, householdId), scope)).orderBy(asc(expenses.occurredAt), asc(expenses.id)) : [];
+  logger.info("expense_created", { operation: "expense.create", outcome: "replayed", durationMs: performance.now() - started, count: rows.length });
+  return Response.json({ expenses: rows, installments: rows.length, affectedMonths: affectedBudgetMonths(rows), replayed: true }, { status: 200 });
+}
 // Entries created by a commitment settlement are read-only here: editing or deleting them would
 // desynchronize the paid/received balance. Corrections require a future auditable reversal.
 const SETTLED_ENTRY = "Este lançamento foi gerado pela baixa de uma conta a pagar ou receber e não pode ser alterado nem excluído por aqui.";
