@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 /**
  * Single definition of a financially EFFECTIVE entry. An expense or income linked to a reversed commitment
  * settlement stays stored (audit) but no longer counts anywhere: balances, Extrato, reports, comparisons,
@@ -11,3 +13,6 @@ export const effectiveExpenseSql = (expense: string) =>
   `NOT EXISTS (SELECT 1 FROM commitment_settlements es JOIN settlement_reversals er ON er.settlement_id=es.id WHERE es.expense_id=${expense}.id)`;
 export const effectiveIncomeSql = (income: string) =>
   `NOT EXISTS (SELECT 1 FROM commitment_settlements es JOIN settlement_reversals er ON er.settlement_id=es.id WHERE es.income_id=${income}.id)`;
+/** Drizzle filters for the unaliased `expenses` / `incomes` tables, built from the same definitions above. */
+export const effectiveExpenseFilter = () => sql.raw(effectiveExpenseSql(`"expenses"`));
+export const effectiveIncomeFilter = () => sql.raw(effectiveIncomeSql(`"incomes"`));

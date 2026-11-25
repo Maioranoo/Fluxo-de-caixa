@@ -12,6 +12,7 @@ import * as comparison from '../app/lib/server/report-comparison.ts';
 import * as validation from '../app/lib/validation.ts';
 import {AccessError} from '../app/lib/server/http-security.ts';
 import {resolveTrustedIdentity} from '../app/lib/server/trusted-identity.ts';
+import * as effectiveEntries from '../app/lib/server/effective-entries.ts';
 const require=createRequire(import.meta.url);
 function load(path,bindings){const output=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const fixtureModule={exports:{}};new Function('require','module','exports',output)(name=>{if(name in bindings)return bindings[name];if(name==='drizzle-orm')return require(name);throw Error(name);},fixtureModule,fixtureModule.exports);return fixtureModule.exports;}
 async function fixture(run){
@@ -25,7 +26,7 @@ async function fixture(run){
  db.batch=async statements=>{const result=[];for(const statement of statements)result.push(await statement);return result;};
  const logger={debug(){},warn(){}};
  const tenancy=load('../db/tenancy.ts',{'server-only':{},'cloudflare:workers':{env:{NODE_ENV:'production',SITE_HOST:'fixture.example.test',ADMIN_EMAIL:'admin@example.test',INITIAL_HOUSEHOLD_MEMBERS:'Founder|founder@example.test'}},'.':{getDb:()=>db},'./schema':schema,'../app/lib/validation':validation,'../app/lib/server/http-security.ts':{AccessError},'../app/lib/server/trusted-identity.ts':{resolveTrustedIdentity},'../app/lib/server/observability/config.ts':{getObservabilityConfig:()=>({slowAuthMs:Infinity})},'../app/lib/server/observability/logger.ts':{createLogger:()=>logger},'../app/lib/server/observability/request-context.ts':{createRequestContext:()=>({})}});
- const data=load('../app/lib/server/reports-data.ts',{'server-only':{},'../../../db':{getDb:()=>db},'../../../db/tenancy':tenancy,'../../../db/schema':schema,'../report-period.ts':period,'./reports-aggregation.ts':aggregation,'./report-comparison.ts':comparison});
+ const data=load('../app/lib/server/reports-data.ts',{'./effective-entries.ts':effectiveEntries,'server-only':{},'../../../db':{getDb:()=>db},'../../../db/tenancy':tenancy,'../../../db/schema':schema,'../report-period.ts':period,'./reports-aggregation.ts':aggregation,'./report-comparison.ts':comparison});
  const route=load('../app/api/reports/route.ts',{'../../../db/tenancy':tenancy,'../../lib/report-period.ts':period,'../../lib/server/reports-aggregation.ts':aggregation,'../../lib/server/reports-data.ts':data});
  const request=(query='month=2026-11&months=3',email='admin@example.test',family='1')=>new Request('https://fixture.example.test/api/reports?'+query,{headers:{...(email?{'oai-authenticated-user-email':email}:{}),'x-household-id':family}});
  try{await run({sqlite,route,request,queries});}finally{sqlite.close();}

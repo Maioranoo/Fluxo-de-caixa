@@ -6,6 +6,7 @@ import { categories, expenses, households, incomes } from "../../../db/schema";
 import { InvalidReportPeriodError, parseReportPeriod, previousReportPeriod } from "../report-period.ts";
 import { aggregateReports } from "./reports-aggregation.ts";
 import { buildReportComparison } from "./report-comparison.ts";
+import { effectiveExpenseFilter, effectiveIncomeFilter } from "./effective-entries.ts";
 
 /** Only SELECTs; unlike existing entry points, never provisions a missing membership. */
 export async function loadReportsData(request: Request) {
@@ -28,12 +29,12 @@ export async function loadReportsData(request: Request) {
     db.select({ id: households.id, name: households.name, allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1),
     db.select({ ...metadata, categoryId: expenses.categoryId, month: expenseMonth, totalCents: sql<string>`cast(sum(${expenses.amountCents}) as text)`, transactionCount: sql<string>`cast(count(*) as text)` })
       .from(expenses).leftJoin(categories, and(eq(categories.id, expenses.categoryId), eq(categories.householdId, context.householdId), eq(categories.kind, "expense")))
-      .where(and(eq(expenses.householdId, context.householdId), or(inArray(expenses.referenceMonth, monthKeys), and(isNull(expenses.referenceMonth), gte(expenses.occurredAt, startDate), lt(expenses.occurredAt, period.endDateExclusive))), /* effective only (reversed settlements excluded) */ sql`NOT EXISTS (SELECT 1 FROM commitment_settlements es JOIN settlement_reversals er ON er.settlement_id=es.id WHERE es.expense_id=${expenses.id})`))
+      .where(and(eq(expenses.householdId, context.householdId), or(inArray(expenses.referenceMonth, monthKeys), and(isNull(expenses.referenceMonth), gte(expenses.occurredAt, startDate), lt(expenses.occurredAt, period.endDateExclusive))), /* effective only (reversed settlements excluded) */ effectiveExpenseFilter()))
       .groupBy(expenseMonth, expenses.categoryId, categories.name, categories.iconKey, categories.colorKey),
     db.select({ ...metadata, categoryId: incomes.categoryId, month: incomeMonth, totalCents: sql<string>`cast(sum(${incomes.amountCents}) as text)`, transactionCount: sql<string>`cast(count(*) as text)` })
       .from(incomes).innerJoin(households, and(eq(households.id, incomes.householdId), eq(households.allowIncome, true)))
       .leftJoin(categories, and(eq(categories.id, incomes.categoryId), eq(categories.householdId, context.householdId), eq(categories.kind, "income")))
-      .where(and(eq(incomes.householdId, context.householdId), gte(incomes.occurredAt, startDate), lt(incomes.occurredAt, period.endDateExclusive), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements es JOIN settlement_reversals er ON er.settlement_id=es.id WHERE es.income_id=${incomes.id})`))
+      .where(and(eq(incomes.householdId, context.householdId), gte(incomes.occurredAt, startDate), lt(incomes.occurredAt, period.endDateExclusive), effectiveIncomeFilter()))
       .groupBy(incomeMonth, incomes.categoryId, categories.name, categories.iconKey, categories.colorKey),
   ]);
   const household = familyRows[0];

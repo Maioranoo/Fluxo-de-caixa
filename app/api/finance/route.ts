@@ -13,13 +13,14 @@ import { measureOperation, markErrorObserved } from "../../lib/server/observabil
 import { observabilityForRequest } from "../../lib/server/observability/runtime.ts";
 import { InvalidCategoryAppearanceError, parseCategoryAppearance } from "../../lib/category-appearance.ts";
 import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
+import { saoPauloMonth } from "../../lib/server/sao-paulo-calendar.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request);
   try {
     const started = performance.now();
     const url = new URL(request.url);
-    const month = url.searchParams.get("month") ?? new Date().toISOString().slice(0, 7);
+    const month = url.searchParams.get("month") ?? saoPauloMonth(); // same competence as the initial page render
     const payload = await measureOperation(logger, { operation: "finance.fetch", kind: "application", completedEvent: "finance_fetch_completed" }, () => loadFinanceData(request, month, url.searchParams.get("months")));
     return Response.json(payload, { headers: { "Cache-Control": "private, no-store", "Server-Timing": `total;dur=${(performance.now() - started).toFixed(1)}` } });
   } catch (error) {
