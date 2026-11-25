@@ -8,7 +8,7 @@ import {
   DEFAULT_COMMITMENT_FILTERS,commitmentActions,commitmentQuery,dateSeal,findSettlementByKey,isCommitment,isCommitmentList,isSettlementHistory,kindLabel,longDate,newIdempotencyKey,
   parsePendingStore,pendingStorageKey,resolvesPending,serializePendingStore,settledLabel,settlementPreview,shortDate,statusLabel,statusTone,submitSettlement,
   type Commitment,type CommitmentFilters,type CommitmentKind,type CommitmentList,type CommitmentSummary,type PendingSettlement,type Settlement,
-  canReverse,newReversalKey,normalizeReversalReason,parsePendingReversals,pendingReversalStorageKey,reversalReasonError,reversalResolvesPending,serializePendingReversals,submitReversal,
+  canReverse,newReversalKey,normalizeReversalReason,parsePendingReversals,pendingReversalStorageKey,reversalReasonError,reversalResolvesPending,serializePendingReversals,submitReversal,isPendingViewer,pendingReversalBody,
   REVERSAL_REASON_MAX,type PendingReversal,type ReversalOutcome,
 } from "../lib/commitment-presentation";
 import {formatMoney,type Category,type Member,type Payment} from "../lib/finance-ui";
@@ -22,7 +22,7 @@ import {DialogFrame} from "./ui";
 import {Icon} from "./icons";
 import {BudgetDialogSupport} from "./budget-workspace";
 
-type Props={householdId:string;categories:Category[];members:Member[];payments:Payment[];currentMember:string;onBack:()=>void;onFinancialMutation:(months:string[])=>void};
+type Props={householdId:string;categories:Category[];members:Member[];payments:Payment[];currentMember:string;viewerKey?:string;onBack:()=>void;onFinancialMutation:(months:string[])=>void};
 type Shared=Pick<Props,"householdId"|"categories"|"members"|"payments"|"currentMember">;
 type SettledOutcome={settlement:Settlement;commitment:Commitment;affectedMonths:string[];replayed:boolean};
 type PendingApi={get:(id:number)=>PendingSettlement|null;set:(op:PendingSettlement)=>void;clear:(id:number)=>void};
@@ -90,34 +90,40 @@ export function CommitmentRow({commitment:c,pending=false,onOpen}:{commitment:Co
   </button></li>;
 }
 
-function readPendingReversals(householdId:string){try{return parsePendingReversals(window.sessionStorage.getItem(pendingReversalStorageKey(householdId)),householdId);}catch{return {};}}
-function writePendingReversals(householdId:string,pending:Record<string,PendingReversal>){
-  try{const key=pendingReversalStorageKey(householdId);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingReversals(householdId,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
+// Stored per family AND per signed-in person (viewer). Without a viewer, pending operations live only in memory.
+// Other people's unresolved operations are never read, shown or resent here, and are not deleted either:
+// deleting them would remove their owner's protection against paying twice if they return to this tab.
+function readPendingReversals(householdId:string,viewer:string){if(!isPendingViewer(viewer))return {};try{return parsePendingReversals(window.sessionStorage.getItem(pendingReversalStorageKey(householdId,viewer)),householdId,viewer);}catch{return {};}}
+function writePendingReversals(householdId:string,viewer:string,pending:Record<string,PendingReversal>){
+  if(!isPendingViewer(viewer))return;
+  try{const key=pendingReversalStorageKey(householdId,viewer);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingReversals(householdId,viewer,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
 }
-function readPending(householdId:string){try{return parsePendingStore(window.sessionStorage.getItem(pendingStorageKey(householdId)),householdId);}catch{return {};}}
-function writePending(householdId:string,pending:Record<string,PendingSettlement>){
-  try{const key=pendingStorageKey(householdId);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingStore(householdId,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
+function readPending(householdId:string,viewer:string){if(!isPendingViewer(viewer))return {};try{return parsePendingStore(window.sessionStorage.getItem(pendingStorageKey(householdId,viewer)),householdId,viewer);}catch{return {};}}
+function writePending(householdId:string,viewer:string,pending:Record<string,PendingSettlement>){
+  if(!isPendingViewer(viewer))return;
+  try{const key=pendingStorageKey(householdId,viewer);if(Object.keys(pending).length)window.sessionStorage.setItem(key,serializePendingStore(householdId,viewer,pending));else window.sessionStorage.removeItem(key);}catch{/* Memory state still protects this session. */}
 }
 
-export function CommitmentWorkspace({householdId,categories,members,payments,currentMember,onBack,onFinancialMutation}:Props){
+export function CommitmentWorkspace({householdId,categories,members,payments,currentMember,viewerKey,onBack,onFinancialMutation}:Props){
+  const viewer=viewerKey??"";
   const [filters,setFilters]=useMobileViewState<CommitmentFilters>("commitments-filters",DEFAULT_COMMITMENT_FILTERS);
   const [list,setList]=useState<CommitmentList|null>(null),[rows,setRows]=useState<Commitment[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState<Notice>(null);
   const [loadingMore,setLoadingMore]=useState(false),[moreError,setMoreError]=useState(""),[reload,setReload]=useState(0);
   const [detail,setDetail]=useState<number|null>(null),[creating,setCreating]=useState(false);
   // Unresolved settlements survive closing the dialogs and leaving the screen (per family, this browser session).
-  const [pending,setPendingState]=useState<Record<string,PendingSettlement>>(()=>typeof window==="undefined"?{}:readPending(householdId));
-  const [pendingReversals,setPendingReversals]=useState<Record<string,PendingReversal>>(()=>typeof window==="undefined"?{}:readPendingReversals(householdId));
+  const [pending,setPendingState]=useState<Record<string,PendingSettlement>>(()=>typeof window==="undefined"?{}:readPending(householdId,viewer));
+  const [pendingReversals,setPendingReversals]=useState<Record<string,PendingReversal>>(()=>typeof window==="undefined"?{}:readPendingReversals(householdId,viewer));
   const active=useRef(true),reader=useRef<AbortController|null>(null),epoch=useRef(0),today=list?.today??todaySaoPaulo();
   const allowIncome=list?.allowIncome??false,shared:Shared={householdId,categories,members,payments,currentMember};
   const pendingApi:PendingApi={
     get:id=>pending[String(id)]??null,
-    set:op=>setPendingState(current=>{const next={...current,[String(op.commitmentId)]:op};writePending(householdId,next);return next;}),
-    clear:id=>setPendingState(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePending(householdId,next);return next;}),
+    set:op=>setPendingState(current=>{const next={...current,[String(op.commitmentId)]:op};writePending(householdId,viewer,next);return next;}),
+    clear:id=>setPendingState(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePending(householdId,viewer,next);return next;}),
   };
   const reversalApi:ReversalApi={
     get:id=>pendingReversals[String(id)]??null,
-    set:op=>setPendingReversals(current=>{const next={...current,[String(op.settlementId)]:op};writePendingReversals(householdId,next);return next;}),
-    clear:id=>setPendingReversals(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePendingReversals(householdId,next);return next;}),
+    set:op=>setPendingReversals(current=>{const next={...current,[String(op.settlementId)]:op};writePendingReversals(householdId,viewer,next);return next;}),
+    clear:id=>setPendingReversals(current=>{if(!current[String(id)])return current;const next={...current};delete next[String(id)];writePendingReversals(householdId,viewer,next);return next;}),
     forCommitment:id=>Object.values(pendingReversals).filter(op=>op.commitmentId===id),
   };
   // useMobileViewState returns a new setter on every render: keep it (and the filters) out of the read dependencies,
@@ -482,13 +488,15 @@ type ReversalPhase="editing"|"sending"|"uncertain"|"recover"|"verifying"|"notFou
 function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,onStale,onVerify,onReversed}:{shared:Shared;commitment:Commitment;settlement:Settlement;reversalApi:ReversalApi;onClose:(uncertain:{months:string[]}|null)=>void;onStale:()=>void;onVerify:()=>Promise<{commitment:Commitment;settlements:Settlement[]}|null>;onReversed:(outcome:ReversedOutcome)=>void}){
   const {householdId,payments}=shared,{money,spokenMoney}=usePrivateMoney();
   const payable=s.kind==="payable",name=payable?"pagamento":"recebimento",total=payable?"pago":"recebido";
-  // An unresolved reversal of this settlement is always resumed with its own key and exact justification.
+  // An unresolved reversal of this settlement is always resumed with its own key. The justification is kept only in
+  // memory: after a reload it must be typed again (retype) before resending with the same key.
   const [resumed]=useState(()=>reversalApi.get(s.id));
-  const [reason,setReason]=useState(resumed?String(resumed.body.reason):""),[confirmed,setConfirmed]=useState(false),[errors,setErrors]=useState<Record<string,string>>({});
+  const [retype,setRetype]=useState(Boolean(resumed&&resumed.reason===undefined));
+  const [reason,setReason]=useState(resumed?.reason??""),[confirmed,setConfirmed]=useState(false),[errors,setErrors]=useState<Record<string,string>>({});
   const [phase,setPhase]=useState<ReversalPhase>(resumed?"recover":"editing"),[retrying,setRetrying]=useState(false);
   const [message,setMessage]=useState(resumed?`Este estorno foi enviado, mas ainda não temos a confirmação do servidor. Verifique o resultado ou reenvie com a mesma identificação, que evita duplicidade.`:"");
   // One key per reversal intent; reused by every retry. Never regenerated on timeout.
-  const key=useRef(resumed?.key??newReversalKey()),lastBody=useRef<Record<string,unknown>|null>(resumed?.body??null),pending=useRef(false),active=useRef(true),titleId=useId();
+  const key=useRef(resumed?.key??newReversalKey()),lastBody=useRef<Record<string,unknown>|null>(resumed?pendingReversalBody(resumed):null),pending=useRef(false),active=useRef(true),titleId=useId();
   const ids={reason:useId(),confirm:useId(),count:useId()};
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   const locked=phase!=="editing",busy=phase==="sending"||phase==="verifying",unresolved=phase==="uncertain"||phase==="recover"||phase==="notFound";
@@ -502,7 +510,7 @@ function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,on
     if(reversalResolvesPending(outcome,wasPending))reversalApi.clear(s.id);
     if(outcome.kind==="confirmed"||outcome.kind==="replayed"){onReversed(outcome);return;}
     if(outcome.kind==="uncertain"){
-      reversalApi.set({settlementId:s.id,commitmentId:s.commitmentId,key:String(body.idempotencyKey),body,createdAt:previous?.createdAt??new Date().toISOString()});
+      reversalApi.set({settlementId:s.id,commitmentId:s.commitmentId,key:String(body.idempotencyKey),reason:String(body.reason),createdAt:previous?.createdAt??new Date().toISOString()});setRetype(false);
       setPhase("uncertain");setMessage(outcome.message);return;
     }
     if(outcome.kind!=="rejected")return;
@@ -510,6 +518,8 @@ function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,on
     if(outcome.alreadyReversed){setPhase("locked");setMessage(`Este ${name} já foi estornado. Feche para ver o histórico atualizado.`);return;}
     if(wasPending){
       if(outcome.status===404){setPhase("locked");setMessage(`Esta baixa não foi encontrada, então o estorno pendente não poderá ser registrado.`);return;}
+      // Same key already recorded with another justification (typed again after a reload): the original exists.
+      if(outcome.keyConflict){void verify();return;}
       // Not proof that the original will never be recorded: keep the same key and justification until resolved.
       setPhase("recover");setMessage(`${outcome.message} O estorno enviado antes ainda pode ser processado, por isso continua pendente. Verifique novamente ou reenvie com a mesma identificação.`);return;
     }
@@ -519,7 +529,7 @@ function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,on
   }
   /** Looks for this settlement's reversal in the history. Absence is NOT proof: the original may still be in transit. */
   async function verify(){
-    if(pending.current||!lastBody.current)return;
+    if(pending.current)return;
     pending.current=true;setPhase("verifying");setMessage("");
     const history=await onVerify();
     pending.current=false;if(!active.current)return;
@@ -529,9 +539,14 @@ function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,on
     setPhase("notFound");setMessage(`Ainda não encontramos este estorno no servidor. Ele pode estar sendo processado. Verifique de novo em instantes ou reenvie com a mesma identificação: o reenvio nunca cria um segundo estorno.`);
   }
   // After an unknown outcome the reversal may exist: refresh everything that could depend on it.
-  const close=()=>{if(busy)return;onClose((unresolved||phase==="locked")&&lastBody.current?{months}:null);};
+  const close=()=>{if(busy)return;onClose(unresolved||(phase==="locked"&&lastBody.current)?{months}:null);};
   function submit(event:FormEvent){
     event.preventDefault();
+    if(unresolved&&retype&&!lastBody.current){
+      const reasonError=reversalReasonError(reason);
+      if(reasonError){setErrors({reason:reasonError});document.getElementById(ids.reason)?.focus();return;}
+      setRetrying(true);void send({settlementId:s.id,idempotencyKey:key.current,reason:normalizeReversalReason(reason)});return;
+    }
     if(unresolved&&lastBody.current){setRetrying(true);void send(lastBody.current);return;}
     if(locked)return;
     const next:Record<string,string>={},reasonError=reversalReasonError(reason);
@@ -552,11 +567,12 @@ function ReversalDialog({shared,commitment:c,settlement:s,reversalApi,onClose,on
       </dl>
       <div className="commitments-reversal-effect"><Icon name="retry" size={18}/><p>Este estorno anulará o efeito financeiro deste {name} na competência original ({competenceLabel(s.entry.occurredAt)}). A baixa continuará registrada no histórico, junto com a justificativa do estorno, e o valor voltará a ficar pendente na conta. Não é uma exclusão.</p></div>
       {message&&<div className={`commitments-settle-message${unresolved||phase==="locked"?" commitments-settle-uncertain":""}`} role="alert"><Icon name="alert" size={18}/><p>{message}</p></div>}
-      <label htmlFor={ids.reason}>Justificativa<textarea id={ids.reason} className="commitments-reason" rows={3} maxLength={REVERSAL_REASON_MAX} disabled={locked} value={reason} placeholder={`Ex.: ${payable?"pagamento lançado em duplicidade":"recebimento não ocorreu"}`} aria-invalid={Boolean(errors.reason)} aria-describedby={`${ids.count}${errors.reason?` ${ids.reason}-e`:""}`} onChange={e=>{setReason(e.target.value);setErrors({});setMessage(phase==="editing"?"":message);}}/>
+      <label htmlFor={ids.reason}>Justificativa<textarea id={ids.reason} className="commitments-reason" rows={3} maxLength={REVERSAL_REASON_MAX} disabled={locked&&!(retype&&unresolved&&!lastBody.current)} value={reason} placeholder={`Ex.: ${payable?"pagamento lançado em duplicidade":"recebimento não ocorreu"}`} aria-invalid={Boolean(errors.reason)} aria-describedby={`${ids.count}${errors.reason?` ${ids.reason}-e`:""}`} onChange={e=>{setReason(e.target.value);setErrors({});setMessage(phase==="editing"?"":message);}}/>
         <small id={ids.count} className="commitments-reason-count">{normalizeReversalReason(reason).length}/{REVERSAL_REASON_MAX}</small>
         <FieldError id={`${ids.reason}-e`} message={errors.reason??""}/></label>
       {phase==="editing"&&<><label className="commitments-confirm-check" htmlFor={ids.confirm}><input id={ids.confirm} type="checkbox" checked={confirmed} aria-invalid={Boolean(errors.confirm)} aria-describedby={errors.confirm?`${ids.confirm}-e`:undefined} onChange={e=>{setConfirmed(e.target.checked);setErrors({});}}/><span>Confirmo o estorno deste {name}. O valor deixará de compor o total {total}.</span></label>
       <FieldError id={`${ids.confirm}-e`} message={errors.confirm??""}/></>}
+      {retype&&unresolved&&!lastBody.current&&<p className="commitments-hint">Por privacidade, a justificativa não fica salva neste navegador. Para reenviar, digite-a novamente. Verificar no servidor não exige a justificativa.</p>}
       {(unresolved||phase==="verifying")&&<p className="commitments-hint">A mesma identificação garante que este estorno será registrado no máximo uma vez, mesmo que seja enviado de novo.</p>}
       {unresolved||phase==="verifying"||(phase==="sending"&&retrying)?<div className="commitments-actions commitments-actions-stack">
         <button className="primary" type="button" disabled={busy} onClick={()=>void verify()}>{phase==="verifying"?"Verificando…":phase==="notFound"?"Verificar novamente":"Verificar no servidor"}</button>

@@ -7,6 +7,7 @@ import { bucketFinanceRows, parseFinanceMonths } from "../finance-months";
 import type { FinancePayload } from "../finance-client";
 import { measureOperation } from "./observability/measure.ts";
 import { observabilityForRequest } from "./observability/runtime.ts";
+import { viewerKey } from "./viewer-key.ts";
 
 export class InvalidFinanceMonthsError extends Error {}
 
@@ -55,6 +56,7 @@ export async function loadFinanceData(request: Request, month: string, months: s
     household: { id: context.householdId, name: context.householdName, allowIncome },
     currentMember: memberRows.some(member => member.name === context.displayName) ? context.displayName : memberRows[0]?.name ?? "",
     isAdmin: context.isAdmin,
+    viewerKey: await viewerKey(context.email),
   };
 }
 

@@ -139,12 +139,18 @@ export function newIdempotencyKey(random: () => string = () => crypto.randomUUID
  * until resolved, so closing/reopening the form can never start an independent second operation for it.
  */
 export type PendingSettlement = { commitmentId: number; kind: CommitmentKind; key: string; body: Record<string, unknown>; createdAt: string };
-export const pendingStorageKey = (householdId: string) => `ff-commitment-pending:${householdId}`;
-export function parsePendingStore(raw: string | null, householdId: string): Record<string, PendingSettlement> {
-  if (!raw) return {};
+/**
+ * Opaque per-user identifier sent by the server (hash of the authenticated email). Pending operations are stored
+ * per family AND per user: another person signed in on the same browser tab never sees nor resends them.
+ * Without a valid viewer the operations live only in memory.
+ */
+export const isPendingViewer = (viewer: unknown): viewer is string => typeof viewer === "string" && /^[0-9a-f]{32}$/.test(viewer);
+export const pendingStorageKey = (householdId: string, viewer: string) => `ff-commitment-pending:${householdId}:${viewer}`;
+export function parsePendingStore(raw: string | null, householdId: string, viewer: string): Record<string, PendingSettlement> {
+  if (!raw || !isPendingViewer(viewer)) return {};
   try {
-    const value = JSON.parse(raw) as { householdId?: unknown; pending?: unknown };
-    if (!value || value.householdId !== householdId || !value.pending || typeof value.pending !== "object") return {};
+    const value = JSON.parse(raw) as { householdId?: unknown; viewer?: unknown; pending?: unknown };
+    if (!value || value.householdId !== householdId || value.viewer !== viewer || !value.pending || typeof value.pending !== "object") return {};
     const out: Record<string, PendingSettlement> = {};
     for (const [id, p] of Object.entries(value.pending as Record<string, PendingSettlement>)) {
       if (p && isInt(p.commitmentId, 1) && String(p.commitmentId) === id && (p.kind === "payable" || p.kind === "receivable") && typeof p.key === "string" && /^[0-9A-Za-z_-]{16,64}$/.test(p.key)
@@ -153,7 +159,7 @@ export function parsePendingStore(raw: string | null, householdId: string): Reco
     return out;
   } catch { return {}; }
 }
-export function serializePendingStore(householdId: string, pending: Record<string, PendingSettlement>) { return JSON.stringify({ householdId, pending }); }
+export function serializePendingStore(householdId: string, viewer: string, pending: Record<string, PendingSettlement>) { return JSON.stringify({ householdId, viewer, pending }); }
 /** The settlement recorded with this key, if any. Absence after the request ended means it was not recorded. */
 export function findSettlementByKey(settlements: readonly Settlement[], key: string) { return settlements.find(s => s.idempotencyKey === key) ?? null; }
 
@@ -220,20 +226,31 @@ export function reversalResolvesPending(outcome: ReversalOutcome, wasPending: bo
   if (outcome.kind !== "rejected") return false;
   return !wasPending || outcome.status === 404 || outcome.alreadyReversed;
 }
-export type PendingReversal = { settlementId: number; commitmentId: number; key: string; body: Record<string, unknown>; createdAt: string };
-export const pendingReversalStorageKey = (householdId: string) => `ff-reversal-pending:${householdId}`;
-export function parsePendingReversals(raw: string | null, householdId: string): Record<string, PendingReversal> {
-  if (!raw) return {};
+/**
+ * `reason` (free text) is kept only in memory. It is never written to browser storage: after a reload the person
+ * types the justification again to resend. That cannot duplicate anything, because the database accepts ONE
+ * reversal per settlement and a key already used with another reason is refused (and then verified by history).
+ */
+export type PendingReversal = { settlementId: number; commitmentId: number; key: string; reason?: string; createdAt: string };
+export const pendingReversalStorageKey = (householdId: string, viewer: string) => `ff-reversal-pending:${householdId}:${viewer}`;
+export function parsePendingReversals(raw: string | null, householdId: string, viewer: string): Record<string, PendingReversal> {
+  if (!raw || !isPendingViewer(viewer)) return {};
   try {
-    const value = JSON.parse(raw) as { householdId?: unknown; pending?: unknown };
-    if (!value || value.householdId !== householdId || !value.pending || typeof value.pending !== "object") return {};
+    const value = JSON.parse(raw) as { householdId?: unknown; viewer?: unknown; pending?: unknown };
+    if (!value || value.householdId !== householdId || value.viewer !== viewer || !value.pending || typeof value.pending !== "object") return {};
     const out: Record<string, PendingReversal> = {};
-    for (const [id, p] of Object.entries(value.pending as Record<string, PendingReversal>)) {
+    for (const [id, p] of Object.entries(value.pending as Record<string, Record<string, unknown>>)) {
       if (p && isInt(p.settlementId, 1) && String(p.settlementId) === id && isInt(p.commitmentId, 1) && typeof p.key === "string" && /^[0-9A-Za-z_-]{16,64}$/.test(p.key)
-        && p.body && p.body.idempotencyKey === p.key && p.body.settlementId === p.settlementId && typeof p.body.reason === "string" && !reversalReasonError(p.body.reason)) out[id] = p;
+        && typeof p.createdAt === "string" && !("reason" in p) && !("body" in p)) out[id] = { settlementId: p.settlementId as number, commitmentId: p.commitmentId as number, key: p.key, createdAt: p.createdAt };
     }
     return out;
   } catch { return {}; }
 }
-export function serializePendingReversals(householdId: string, pending: Record<string, PendingReversal>) { return JSON.stringify({ householdId, pending }); }
+/** Persists only identifiers and the key; the justification never leaves memory. */
+export function serializePendingReversals(householdId: string, viewer: string, pending: Record<string, PendingReversal>) {
+  const stored = Object.fromEntries(Object.entries(pending).map(([id, p]) => [id, { settlementId: p.settlementId, commitmentId: p.commitmentId, key: p.key, createdAt: p.createdAt }]));
+  return JSON.stringify({ householdId, viewer, pending: stored });
+}
+/** Request body of a pending reversal; null while the justification must be typed again (after a reload). */
+export function pendingReversalBody(p: PendingReversal) { return p.reason === undefined ? null : { settlementId: p.settlementId, idempotencyKey: p.key, reason: p.reason }; }
 export function newReversalKey(random: () => string = () => crypto.randomUUID()) { return `estorno-${random()}`.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 64); }

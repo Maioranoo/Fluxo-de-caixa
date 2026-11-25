@@ -9,7 +9,7 @@ export type Payment = { id: number; key: string; name: string; isCard: boolean }
 export type Expense = { id: number; installmentGroupId?: string | null; amountCents: number; description: string | null; categoryId: number | null; category: string | null; paymentMethod: string | null; person: string | null; occurredAt: string | null; referenceMonth: string | null; importBatchId: number | null };
 export type Income = { id: number; amountCents: number; description: string; categoryId: number | null; category: string | null; person: string; occurredAt: string };
 export type Household = { id: number; name: string; allowIncome: boolean };
-export type FinanceData = { categories: Category[]; expenses: Expense[]; incomes: Income[]; members: Member[]; payments: Payment[]; households: Household[]; household: Household | null; currentMember: string; isAdmin: boolean };
+export type FinanceData = { categories: Category[]; expenses: Expense[]; incomes: Income[]; members: Member[]; payments: Payment[]; households: Household[]; household: Household | null; currentMember: string; isAdmin: boolean; viewerKey?: string };
 export type HouseholdSelection = { selectedId: string; requestedId: string };
 
 /** Explicit metadata wins, including false; only orphan legacy keys need a fallback. */

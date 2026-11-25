@@ -109,11 +109,14 @@ test('envio da baixa: confirmada, repetida, recusada, conflito de chave e result
 test('operação sem confirmação: armazenamento por família, validação estrita e marca na lista',()=>{
  const body={commitmentId:7,idempotencyKey:'baixa-pendente-000000001',amountCents:40000,settledOn:'2026-11-20',person:'Ana',paymentMethod:'pix'};
  const op={commitmentId:7,kind:'payable',key:body.idempotencyKey,body,createdAt:'2026-11-24T12:00:00Z'};
- assert.equal(pendingStorageKey('1'),'ff-commitment-pending:1');
- const raw=serializePendingStore('1',{7:op});assert.deepEqual(parsePendingStore(raw,'1'),{7:op});
- assert.deepEqual(parsePendingStore(raw,'2'),{},'outra família nunca reaproveita a operação');
- for(const bad of [null,'','{',JSON.stringify({householdId:'1',pending:{7:{...op,key:'curta'}}}),JSON.stringify({householdId:'1',pending:{8:op}}),JSON.stringify({householdId:'1',pending:{7:{...op,body:{...body,idempotencyKey:'outra-chave-0000000001'}}}})])
-  assert.deepEqual(parsePendingStore(bad,'1'),{},String(bad).slice(0,40));
+ const ana='a'.repeat(32),bia='b'.repeat(32);
+ assert.equal(pendingStorageKey('1',ana),'ff-commitment-pending:1:'+ana);assert.notEqual(pendingStorageKey('1',ana),pendingStorageKey('1',bia));
+ const raw=serializePendingStore('1',ana,{7:op});assert.deepEqual(parsePendingStore(raw,'1',ana),{7:op});
+ assert.deepEqual(parsePendingStore(raw,'2',ana),{},'outra família nunca reaproveita a operação');
+ assert.deepEqual(parsePendingStore(raw,'1',bia),{},'outra pessoa no mesmo navegador nunca vê nem reenvia a operação');
+ for(const viewer of ['','curto','A'.repeat(32),undefined])assert.deepEqual(parsePendingStore(raw,'1',viewer),{},'sem identificação válida, nada é lido do armazenamento');
+ for(const bad of [null,'','{',JSON.stringify({householdId:'1',pending:{7:op}}),JSON.stringify({householdId:'1',viewer:ana,pending:{7:{...op,key:'curta'}}}),JSON.stringify({householdId:'1',viewer:ana,pending:{8:op}}),JSON.stringify({householdId:'1',viewer:ana,pending:{7:{...op,body:{...body,idempotencyKey:'outra-chave-0000000001'}}}})])
+  assert.deepEqual(parsePendingStore(bad,'1',ana),{},String(bad).slice(0,40));
  const row=render(createElement(mod.exports.CommitmentRow,{commitment:base,pending:true,onOpen(){}}));assert.match(row,/Confirmação pendente/);assert.match(row,/confirmação pendente"/);
  const settlement={id:3,idempotencyKey:body.idempotencyKey};assert.equal(findSettlementByKey([{id:2,idempotencyKey:'x'},settlement],body.idempotencyKey),settlement);assert.equal(findSettlementByKey([{id:2}],body.idempotencyKey),null);
 });

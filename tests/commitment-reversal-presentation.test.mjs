@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {commitmentActions,canReverse,isSettlementHistory,newReversalKey,normalizeReversalReason,parsePendingReversals,pendingReversalStorageKey,reversalReasonError,reversalResolvesPending,serializePendingReversals,submitReversal} from '../app/lib/commitment-presentation.ts';
+import {commitmentActions,canReverse,isSettlementHistory,newReversalKey,normalizeReversalReason,parsePendingReversals,pendingReversalStorageKey,reversalReasonError,reversalResolvesPending,serializePendingReversals,submitReversal,pendingReversalBody,isPendingViewer} from '../app/lib/commitment-presentation.ts';
 
 const commitment={id:7,householdId:1,kind:'payable',description:'Aluguel',amountCents:100000,dueDate:'2026-11-05',categoryId:101,categoryName:'Moradia',iconKey:null,colorKey:null,canceledAt:null,createdAt:'',updatedAt:'',settledCents:0,remainingCents:100000,settlementCount:0,reversalCount:1,status:'pending',overdue:true};
 const reversal={id:5,reason:'Pagamento em duplicidade',reversedBy:'Ana',reversedOn:'2026-11-24',createdAt:''};
@@ -33,12 +33,21 @@ test('pendência de estorno: "não encontrado" nunca encerra; 409 "já estornada
  assert.equal(reversalResolvesPending(rejected(404),true),true);assert.equal(reversalResolvesPending(rejected(400),false),true,'recusa da única tentativa é definitiva');
 });
 
-test('armazenamento da pendência por família com validação estrita',()=>{
- const op={settlementId:3,commitmentId:7,key:body.idempotencyKey,body,createdAt:'2026-11-24T12:00:00Z'};
- assert.equal(pendingReversalStorageKey('1'),'ff-reversal-pending:1');
- assert.deepEqual(parsePendingReversals(serializePendingReversals('1',{3:op}),'1'),{3:op});assert.deepEqual(parsePendingReversals(serializePendingReversals('1',{3:op}),'2'),{});
- for(const bad of [null,'{',serializePendingReversals('1',{3:{...op,key:'curta'}}),serializePendingReversals('1',{4:op}),serializePendingReversals('1',{3:{...op,body:{...body,reason:'x'}}}),serializePendingReversals('1',{3:{...op,body:{...body,idempotencyKey:'outra-chave-0000000001'}}})])
-  assert.deepEqual(parsePendingReversals(bad,'1'),{});
+test('armazenamento da pendência por família e pessoa, sem a justificativa, com validação estrita',()=>{
+ const ana='a'.repeat(32),bia='b'.repeat(32);
+ const op={settlementId:3,commitmentId:7,key:body.idempotencyKey,reason:body.reason,createdAt:'2026-11-24T12:00:00Z'};
+ const stored={settlementId:3,commitmentId:7,key:body.idempotencyKey,createdAt:op.createdAt};
+ assert.equal(pendingReversalStorageKey('1',ana),'ff-reversal-pending:1:'+ana);
+ const raw=serializePendingReversals('1',ana,{3:op});
+ assert.doesNotMatch(raw,/duplicidade|reason/,'a justificativa nunca vai para o armazenamento do navegador');
+ assert.deepEqual(parsePendingReversals(raw,'1',ana),{3:stored},'só identificadores e a chave voltam após recarregar');
+ assert.equal(pendingReversalBody(op).reason,body.reason,'em memória o reenvio usa a justificativa exata');
+ assert.equal(pendingReversalBody(stored),null,'após recarregar, a justificativa precisa ser digitada de novo');
+ assert.deepEqual(parsePendingReversals(raw,'2',ana),{});assert.deepEqual(parsePendingReversals(raw,'1',bia),{},'outra pessoa não vê o estorno pendente');
+ assert.deepEqual(parsePendingReversals(raw,'1',''),{});
+ const legacy=JSON.stringify({householdId:'1',viewer:ana,pending:{3:{...stored,body:{...body}}}});
+ for(const bad of [null,'{',legacy,JSON.stringify({householdId:'1',pending:{3:stored}}),JSON.stringify({householdId:'1',viewer:ana,pending:{3:{...stored,reason:'texto'}}}),serializePendingReversals('1',ana,{3:{...op,key:'curta'}}),serializePendingReversals('1',ana,{4:op})])
+  assert.deepEqual(parsePendingReversals(bad,'1',ana),{},String(bad).slice(0,60));
  const keys=new Set(Array.from({length:30},()=>newReversalKey()));assert.equal(keys.size,30);for(const k of keys)assert.match(k,/^[0-9A-Za-z_-]{16,64}$/);
 });
 
@@ -60,4 +69,11 @@ test('conta só com baixas estornadas não oferece exclusão (o backend preserva
  assert.equal(commitmentActions({...commitment,settlementCount:0,reversalCount:1},true).remove,false);
  assert.equal(commitmentActions({...commitment,settlementCount:0,reversalCount:0},true).remove,true);
  assert.equal(commitmentActions({...commitment,settlementCount:0,reversalCount:1},true).settle,true,'nova baixa correta continua disponível');
+});
+
+test('identificação opaca por pessoa: estável, distinta entre e-mails, sem revelar o e-mail e aceita pelo armazenamento',async()=>{
+ const {viewerKey}=await import('../app/lib/server/viewer-key.ts');
+ const ana=await viewerKey('ana@example.test'),again=await viewerKey(' ANA@example.test '),bia=await viewerKey('bia@example.test');
+ assert.equal(ana,again);assert.notEqual(ana,bia);assert.match(ana,/^[0-9a-f]{32}$/);assert.doesNotMatch(ana,/ana|example/);
+ assert.equal(isPendingViewer(ana),true);assert.equal(isPendingViewer('ana@example.test'),false);
 });
