@@ -8,9 +8,11 @@ import { createLogger } from "../app/lib/server/observability/logger.ts";
 import { createRequestContext, requestWithContext, responseWithSecurityHeaders } from "../app/lib/server/observability/request-context.ts";
 import { markErrorObserved } from "../app/lib/server/observability/measure.ts";
 import { assertSafeImageRequest } from "../app/lib/server/image-security.ts";
+import type { D1Database } from "@cloudflare/workers-types/index.ts";
 
 interface Env {
-  ASSETS: Fetcher;
+  /** Static assets binding (a Fetcher at runtime), typed with the web Request/Response contract vinext consumes. */
+  ASSETS: { fetch(request: Request): Promise<Response> };
   DB: D1Database;
   IMAGES: {
     input(stream: ReadableStream): {

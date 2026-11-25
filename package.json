@@ -12,7 +12,8 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
-    "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit -p . --incremental false",
+    "test": "npm run build && npm run typecheck && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint app tests db --ignore-pattern dist --ignore-pattern .next --ignore-pattern .vinext --ignore-pattern .wrangler"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.58.0",
+    "@cloudflare/workers-types": "5.20261101.1",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "^19.2.18",

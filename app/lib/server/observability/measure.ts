@@ -36,7 +36,8 @@ export async function measureOperation<T>(logger: Logger, options: MeasureOption
     const fields = { ...options.fields, operation: options.operation, outcome: "success", ...(durationMs === undefined ? {} : { durationMs }) };
     if (options.kind === "database") {
       if (options.databaseBaselineLogging !== false) safeCall(() => logger.info(options.completedEvent ?? "database_operation_completed", fields));
-      if (durationMs !== undefined && options.slowThresholdMs != null && durationMs > options.slowThresholdMs) safeCall(() => logger.warn("slow_database_query", { ...fields, thresholdMs: options.slowThresholdMs }));
+      const thresholdMs = options.slowThresholdMs; // local const keeps the null check narrowed inside the callback
+      if (durationMs !== undefined && thresholdMs != null && durationMs > thresholdMs) safeCall(() => logger.warn("slow_database_query", { ...fields, thresholdMs }));
     } else safeCall(() => logger.info(options.completedEvent ?? "operation_completed", fields));
     return result;
   } catch (error) {
