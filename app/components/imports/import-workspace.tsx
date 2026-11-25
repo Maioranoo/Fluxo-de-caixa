@@ -21,12 +21,13 @@ import { PreviewTable } from "./preview-table";
 
 import { ImportProgress, ImportCategoryPreview, ImportEditorSupport } from "./mobile-import-support";
 import {validBudgetMonths} from "../../lib/budget-affected-months";
+import { ENTRY_MESSAGES, entryIntent, importBatchSummary, importCreatedAfterUncertainMessage, importReplayMessage, sendEntry } from "../../lib/entry-idempotency";
 
 const PAGE_SIZE = 50;
 type ImportStep = "configure" | "mapping" | "preview" | "confirming" | "complete";
 const WARNING_LABELS = { date_mismatch: "Data divergente", possible_duplicate: "Possível duplicidade", excluded_credit: "Crédito, estorno ou pagamento", invalid_amount: "Valor precisa ser corrigido" } as const;
 
-export function ImportWorkspace({ month, data, householdId, onImported, onFinancialMutation, onClose }: { month: string; data: FinanceData; householdId: string; onImported: (confirmed?: boolean) => void; onFinancialMutation?:(months:string[])=>void; onClose: () => void }) {
+export function ImportWorkspace({ month, data, householdId, onImported, onFinancialMutation, onClose }: { month: string; data: FinanceData; householdId: string; onImported: (confirmed?: boolean | { message: string; tone: "success" | "info" }) => void; onFinancialMutation?:(months:string[])=>void; onClose: () => void }) {
   const { confirmAction, confirmation } = useResponsiveConfirm();
   const [step, setStep] = useState<ImportStep>("configure");
   const [config, setConfig] = useState<ImportConfig>({ referenceMonth: month, mode: "full", defaultPaymentMethod: "", defaultPerson: data.currentMember || "" });
@@ -36,6 +37,9 @@ export function ImportWorkspace({ month, data, householdId, onImported, onFinanc
   const [editing, setEditing] = useState<PreviewImportRow | null>(null), [editingAmount, setEditingAmount] = useState(""), [bulkCategory, setBulkCategory] = useState(""), [bulkPayment, setBulkPayment] = useState(""), [bulkPerson, setBulkPerson] = useState("");
   const [historyKey, setHistoryKey] = useState(0);
   const committing = useRef(false);
+  // Import intent left unconfirmed (timeout, navigation or reload) for THIS family and person: only its key is kept.
+  const [intentVersion, setIntentVersion] = useState(0), [recoveryNotice, setRecoveryNotice] = useState<{ tone: "success" | "info"; message: string } | null>(null);
+  const pendingImport = useMemo(() => intentVersion >= 0 && entryIntent(householdId, data.viewerKey, "import").recovered(), [householdId, data.viewerKey, intentVersion]);
   useMobileNavigationGuard({dirty:Boolean(file&&step!=="complete"),busy,discard:reset});
   const headers = useMemo(() => ({ "Content-Type": "application/json", ...(householdId ? { "x-household-id": householdId } : {}) }), [householdId]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -45,12 +49,14 @@ export function ImportWorkspace({ month, data, householdId, onImported, onFinanc
   const expenseCategories = data.categories.filter(category => category.kind === "expense");
 
   async function chooseFile(nextFile: File) {
-    setError(""); setBusy(true);
+    setError(""); setRecoveryNotice(null); setBusy(true);
     try {
       const extension = nextFile.name.split(".").pop()?.toLowerCase() as ImportSourceType;
       if (!(["xlsx", "xls", "csv", "pdf"] as string[]).includes(extension)) throw new Error("Escolha um arquivo Excel, CSV ou PDF digital.");
       if (!config.referenceMonth) throw new Error("Escolha o mês de destino antes do arquivo.");
-      setFile(nextFile); setSourceType(extension); setFileHash(await hashFile(nextFile));
+      const nextHash = await hashFile(nextFile);
+      setFile(nextFile); setSourceType(extension); setFileHash(nextHash);
+      if (await recoverPendingImport(nextFile, nextHash, extension)) return;
       if (extension === "pdf") {
         const parsed = await parseDigitalPdf(nextFile);
         await requestPreview(parsedToRows(parsed), nextFile, await hashFile(nextFile), extension);
@@ -60,6 +66,32 @@ export function ImportWorkspace({ month, data, householdId, onImported, onFinanc
       }
     } catch (reason) { setError(messageOf(reason)); }
     finally { setBusy(false); }
+  }
+
+  /**
+   * Selecting a file while an import is pending checks it against the pending key. The check carries NO rows, so it can
+   * never import: the server answers from the original result (same file → replayed, other file → conflict) or refuses
+   * it in validation (no confirmation yet → the key and its uncertainty are kept). Returns true when it was resolved.
+   */
+  async function recoverPendingImport(nextFile: File, nextHash: string, extension: ImportSourceType) {
+    const intent = entryIntent(householdId, data.viewerKey, "import");
+    if (!intent.recovered()) return false;
+    const attempt = intent.begin();
+    const outcome = await sendEntry<{ error?: string; code?: string; replayed?: boolean; batch?: unknown; affectedMonths?: string[] }>(() => fetch("/api/imports", { method: "POST", headers, body: JSON.stringify({ fileName: nextFile.name, fileHash: nextHash, sourceType: extension, mode: config.mode, referenceMonth: config.referenceMonth, rows: [], idempotencyKey: attempt.key }) }), ENTRY_MESSAGES.importStillPending);
+    intent.settle(attempt.key, outcome, attempt.wasUncertain); setIntentVersion(version => version + 1);
+    if (outcome.kind === "replayed" || outcome.kind === "created") {
+      const original = importBatchSummary(outcome.body.batch);
+      if (original) onFinancialMutation?.(validBudgetMonths(outcome.body.affectedMonths));
+      // Reported by the dashboard (like "Importação concluída"): refreshing its data may remount this workspace.
+      // The summary is the server's ORIGINAL batch; nothing from this file or selection was applied.
+      setHistoryKey(key => key + 1); reset();
+      onImported({ tone: "info", message: original ? importReplayMessage(original.itemCount, formatMoney(original.totalCents), false) : ENTRY_MESSAGES.importRecoveredDeleted });
+      return true;
+    }
+    // Proven: the pending import was recorded with ANOTHER file. Resolved; this file may continue as a new import.
+    if (outcome.kind === "conflict") { setHistoryKey(key => key + 1); setRecoveryNotice({ tone: "info", message: ENTRY_MESSAGES.importOtherFile }); return false; }
+    setRecoveryNotice({ tone: "info", message: ENTRY_MESSAGES.importStillPending });
+    return false;
   }
 
   async function continueMapping() {
@@ -116,13 +148,31 @@ export function ImportWorkspace({ month, data, householdId, onImported, onFinanc
     if (!file || !selected.length || busy || committing.current) return;
     committing.current = true;
     setBusy(true); setStep("confirming"); setError("");
+    // One idempotency key per confirmed review (family + person). Retries reuse it, so the batch is imported at most once.
+    const intent = entryIntent(householdId, data.viewerKey, "import"), attempt = intent.begin();
     try {
-      const response = await fetch("/api/imports", { method: "POST", headers, body: JSON.stringify({ fileName: file.name, fileHash, sourceType, mode: config.mode, referenceMonth: config.referenceMonth, defaultPaymentMethod: config.defaultPaymentMethod || null, defaultPerson: config.defaultPerson || null, rows }) });
-      const result = await response.json() as { error?: string; batch?: { id: number; itemCount: number; totalCents: number };affectedMonths?:string[] };
-      if (!response.ok) throw new Error(result.error ?? "Não foi possível confirmar a importação.");
+      const outcome = await sendEntry<{ error?: string; code?: string; replayed?: boolean; batch?: { id: number; itemCount: number; totalCents: number } | null;affectedMonths?:string[] }>(() => fetch("/api/imports", { method: "POST", headers, body: JSON.stringify({ fileName: file.name, fileHash, sourceType, mode: config.mode, referenceMonth: config.referenceMonth, defaultPaymentMethod: config.defaultPaymentMethod || null, defaultPerson: config.defaultPerson || null, rows, idempotencyKey: attempt.key }) }), ENTRY_MESSAGES.uncertainImport);
+      intent.settle(attempt.key, outcome, attempt.wasUncertain); setIntentVersion(version => version + 1);
+      if (outcome.kind === "conflict") { setHistoryKey(key => key + 1); throw new Error(ENTRY_MESSAGES.conflictImport); }
+      if (outcome.kind !== "created" && outcome.kind !== "replayed") throw new Error(outcome.message || "Não foi possível confirmar a importação.");
+      const result = outcome.body;
+      // Replay of a batch deleted afterwards: never presented as an active import.
+      if (outcome.kind === "replayed" && !result.batch) { setHistoryKey(key => key + 1); throw new Error("A importação original deste arquivo já tinha sido confirmada e depois excluída. Nada foi importado de novo e a seleção atual não foi aplicada."); }
+      // Replay: the server recognized the ORIGINAL import of this file (the key is per file and month, not per
+      // selection). Never shown as the current review: its own summary, and an explicit "selection not applied".
+      if (outcome.kind === "replayed") {
+        const original = importBatchSummary(result.batch);
+        if (!original) throw new Error("O servidor não confirmou o resultado. Consulte o histórico antes de tentar novamente.");
+        onFinancialMutation?.(validBudgetMonths(result.affectedMonths)); setHistoryKey(key => key + 1); reset();
+        onImported({ tone: "info", message: importReplayMessage(original.itemCount, formatMoney(original.totalCents), true) });
+        return;
+      }
       if (!result.batch || !Number.isSafeInteger(result.batch.id) || result.batch.id <= 0 || !Number.isSafeInteger(result.batch.itemCount) || result.batch.itemCount <= 0 || !Number.isSafeInteger(result.batch.totalCents)) throw new Error("O servidor não confirmou o resultado. Consulte o histórico antes de tentar novamente.");
       onFinancialMutation?.(validBudgetMonths(result.affectedMonths));
-      setStep("complete"); setHistoryKey(key => key + 1); onImported(true);
+      // Created after an uncertain attempt with this key: THIS review owns the key now (the earlier attempt can never
+      // be recorded), so the confirmation states what the server recorded for it.
+      setStep("complete"); setHistoryKey(key => key + 1);
+      onImported(attempt.wasUncertain ? { tone: "success", message: importCreatedAfterUncertainMessage(result.batch.itemCount, formatMoney(result.batch.totalCents)) } : true);
     } catch (reason) { setError(messageOf(reason)); setStep("preview"); }
     finally { committing.current = false; setBusy(false); }
   }
@@ -144,6 +194,8 @@ export function ImportWorkspace({ month, data, householdId, onImported, onFinanc
   return <MobileFeedbackFields feedback={error?{message:error,tone:"error"}:null} busy={busy}><section className="import-workspace" aria-labelledby="import-title"><div className="import-workspace-head"><div><h2 id="import-title">Importar gastos</h2><p>Revise tudo antes de adicionar à carteira.</p></div><button className="secondary" type="button" disabled={busy} onClick={() => void closeWorkspace()}>Fechar</button></div>
     <ImportProgress step={step} family={data.household?.name ?? "Família ativa"} busy={busy}/>
     {confirmation}
+    {pendingImport && step === "configure" && <div className="import-alert" role="status"><b>{ENTRY_MESSAGES.pendingImportTitle}</b><span>{ENTRY_MESSAGES.pendingImport}</span></div>}
+    {recoveryNotice && <StatusNotice tone={recoveryNotice.tone} message={recoveryNotice.message} onClose={() => setRecoveryNotice(null)}/>}
     {error && <StatusNotice tone="error" message={error} onClose={() => setError("")}/>}
     {step === "configure" && <FileStep config={config} data={data} busy={busy} onChange={setConfig} onFile={file => void chooseFile(file)}/>}
     {step === "mapping" && inspection && <ColumnMapper busy={busy} fileName={file?.name ?? "Planilha"} headers={inspection.headers} mapping={mapping} minimal={config.mode === "minimal"} onChange={setMapping} onBack={reset} onContinue={() => void continueMapping()}/>}

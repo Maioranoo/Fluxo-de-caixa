@@ -15,6 +15,8 @@ export type IdempotencyRecord = { operation: IdempotentOperation; requestHash: s
 export const IDEMPOTENCY_KEY_ERROR = "Informe uma chave de idempotência com 16 a 64 caracteres (letras, números, - ou _).";
 export const IDEMPOTENCY_CONFLICT = "Esta chave de idempotência já foi usada em outra operação com dados diferentes. Nada foi gravado.";
 export const IDEMPOTENCY_UNAVAILABLE = "A proteção contra duplicidade ainda não está disponível neste banco. Nada foi gravado; tente novamente mais tarde.";
+/** Machine-readable codes: clients must not confuse these with other 409/503 answers (e.g. a category changed). */
+export const IDEMPOTENCY_CODES = { conflict: "idempotency_conflict", unavailable: "idempotency_unavailable" } as const;
 
 /** `null` key means a legacy request without a key; an invalid key is refused before any write. */
 export function parseIdempotencyKey(body: Record<string, unknown>): { ok: true; key: string | null } | { ok: false } {

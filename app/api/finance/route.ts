@@ -14,7 +14,7 @@ import { observabilityForRequest } from "../../lib/server/observability/runtime.
 import { InvalidCategoryAppearanceError, parseCategoryAppearance } from "../../lib/category-appearance.ts";
 import {affectedBudgetMonths} from "../../lib/budget-affected-months.ts";
 import { saoPauloMonth } from "../../lib/server/sao-paulo-calendar.ts";
-import { IDEMPOTENCY_CONFLICT, IDEMPOTENCY_KEY_ERROR, IDEMPOTENCY_UNAVAILABLE, isMissingIdempotencyTable, parseIdempotencyKey, requestHash, sameRequest, type IdempotencyRecord } from "../../lib/server/request-idempotency.ts";
+import { IDEMPOTENCY_CODES, IDEMPOTENCY_CONFLICT, IDEMPOTENCY_KEY_ERROR, IDEMPOTENCY_UNAVAILABLE, isMissingIdempotencyTable, parseIdempotencyKey, requestHash, sameRequest, type IdempotencyRecord } from "../../lib/server/request-idempotency.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request);
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     logger.info("expense_created", { operation: "expense.create", outcome: "success", durationMs: performance.now() - started, count: created.length });
     return Response.json({ expenses: created.map(item => ({ ...item, category: ownedCategory?.name ?? null })), installments: installmentCount, affectedMonths:affectedBudgetMonths(created), ...(key ? { replayed: false } : {}) }, { status: 201 });
   } catch (error) {
-    if (isMissingIdempotencyTable(error)) return Response.json({ error: IDEMPOTENCY_UNAVAILABLE }, { status: 503 });
+    if (isMissingIdempotencyTable(error)) return Response.json({ error: IDEMPOTENCY_UNAVAILABLE, code: IDEMPOTENCY_CODES.unavailable }, { status: 503 });
     return accessResponse(error, logger, started);
   }
 }
@@ -284,14 +284,14 @@ async function findIdempotency(db: ReturnType<typeof getDb>, householdId: number
 }
 /** Original result of an already committed income; nothing is written. Deleted later → `income: null`, never recreated. */
 async function replayIncome(db: ReturnType<typeof getDb>, householdId: number, record: IdempotencyRecord, hash: string, logger: Logger, started: number) {
-  if (!sameRequest(record, "income.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT }, { status: 409 });
+  if (!sameRequest(record, "income.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT, code: IDEMPOTENCY_CODES.conflict }, { status: 409 });
   const [income] = record.incomeId ? await db.select({ ...incomeColumns, category: categories.name }).from(incomes).leftJoin(categories, and(eq(incomes.categoryId, categories.id), eq(categories.householdId, householdId))).where(and(eq(incomes.id, record.incomeId), eq(incomes.householdId, householdId))).limit(1) : [];
   logger.info("income_created", { operation: "income.create", outcome: "replayed", durationMs: performance.now() - started });
   return Response.json({ income: income ?? null, replayed: true }, { status: 200 });
 }
 /** Original result of an already committed expense or installment set; nothing is written. */
 async function replayExpense(db: ReturnType<typeof getDb>, householdId: number, record: IdempotencyRecord, hash: string, logger: Logger, started: number) {
-  if (!sameRequest(record, "expense.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT }, { status: 409 });
+  if (!sameRequest(record, "expense.create", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT, code: IDEMPOTENCY_CODES.conflict }, { status: 409 });
   const scope = record.installmentGroupId ? eq(expenses.installmentGroupId, record.installmentGroupId) : record.expenseId ? eq(expenses.id, record.expenseId) : null;
   const rows = scope ? await db.select({ ...getTableColumns(expenses), category: categories.name }).from(expenses).leftJoin(categories, and(eq(expenses.categoryId, categories.id), eq(categories.householdId, householdId))).where(and(eq(expenses.householdId, householdId), scope)).orderBy(asc(expenses.occurredAt), asc(expenses.id)) : [];
   logger.info("expense_created", { operation: "expense.create", outcome: "replayed", durationMs: performance.now() - started, count: rows.length });

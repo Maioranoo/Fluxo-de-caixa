@@ -152,6 +152,59 @@ test('D1: o mesmo arquivo pode ser importado de novo em operações distintas (c
  assert.equal(await n("SELECT count(*) FROM import_batches WHERE file_hash=?",'e'.repeat(64))-before,3);
 });
 
+test('D1: recuperação de importação pendente — verificação sem linhas nunca grava; mesmo arquivo reconhecido mesmo com outra revisão; outro arquivo é conflito',async()=>{
+ const {imports}=wrapped(),file='a1'.repeat(32),key='importacao-recupera-0001',probe=(extra={})=>({...importBody(key,{fileHash:file}),rows:[],...extra});
+ const snapshot=async()=>({batches:await n('SELECT count(*) FROM import_batches'),expenses:await n('SELECT count(*) FROM expenses'),categories:await n('SELECT count(*) FROM categories'),keys:await n('SELECT count(*) FROM request_idempotency')});
+ const empty=await snapshot();
+ const early=await call(imports,'imports',probe());
+ assert.equal(early.status,400,'chave ainda desconhecida: recusada na validação');assert.deepEqual(await snapshot(),empty,'verificação sem linhas não grava nada, nem a chave');
+ assert.equal((await call(imports,'imports',importBody(key,{fileHash:file}))).status,201);
+ const committed=await snapshot();
+ const recovered=await call(imports,'imports',probe());
+ assert.equal(recovered.status,200);assert.equal(recovered.body.replayed,true);assert.ok(recovered.body.batch.id>0);
+ const rereviewed=importBody(key,{fileHash:file,rows:importBody(key).rows.map((row,i)=>({...row,selected:i===0,warnings:['possible_duplicate'],newCategoryName:null,categoryId:101}))});
+ assert.equal((await call(imports,'imports',rereviewed)).body.replayed,true,'nova prévia do mesmo arquivo (duplicidades desmarcadas, categoria aprendida)');
+ for(const extra of [{fileHash:'a2'.repeat(32)},{referenceMonth:'2026-12'}]){const r=await call(imports,'imports',probe(extra));assert.equal(r.status,409);assert.equal(r.body.code,'idempotency_conflict');}
+ assert.deepEqual(await snapshot(),committed,'nenhum lote, despesa, categoria ou chave a mais');
+});
+
+test('D1: seleção diferente com a mesma chave nunca é aplicada nem duplicada; a resposta descreve só o lote realmente gravado',async()=>{
+ const {imports}=wrapped();
+ const ten=(file,key,selected=10,extra={})=>importBody(key,{fileHash:file,mode:'minimal',rows:Array.from({length:10},(_,i)=>({clientId:`linha-${i+1}`,selected:i<selected,amountCents:1000*(i+1),description:`Linha ${i+1}`,...extra}))});
+ const batchOf=async id=>({items:await n('SELECT count(*) FROM expenses WHERE import_batch_id=?',id),cents:await n('SELECT coalesce(sum(amount_cents),0) FROM expenses WHERE import_batch_id=?',id)});
+ const batchesOf=file=>n('SELECT count(*) FROM import_batches WHERE file_hash=?',file);
+ // 1-2. Ten rows recorded (answer lost); same file and month reopened with only five selected → the ORIGINAL ten.
+ const f1='c1'.repeat(32),k1='importacao-dez-linhas-001';
+ const original=await call(imports,'imports',ten(f1,k1));assert.equal(original.status,201);
+ const five=await call(imports,'imports',ten(f1,k1,5));
+ assert.equal(five.status,200);assert.equal(five.body.replayed,true);assert.equal(five.body.batch.id,original.body.batch.id);
+ assert.equal(five.body.batch.itemCount,10,'resumo do lote original, não da seleção atual');assert.equal(five.body.batch.totalCents,55000);
+ assert.deepEqual(await batchOf(original.body.batch.id),{items:10,cents:55000});assert.equal(await batchesOf(f1),1);
+ // 5. The new preview flags every row as a possible duplicate and unselects them: the recovery check still answers.
+ const recovered=await call(imports,'imports',{...ten(f1,k1,0,{warnings:['possible_duplicate']}),rows:[]});
+ assert.equal(recovered.body.replayed,true);assert.equal(recovered.body.batch.itemCount,10);assert.equal(await batchesOf(f1),1);
+ // 3. Original (10) still in transit while the new review (5, other categories) is confirmed with the same key:
+ //    exactly one is recorded; the other answer names the WINNER's batch, never its own content.
+ for(let round=0;round<3;round++){
+  const f3=`d${round}`.repeat(32),k3=`importacao-transito-00${round}`;
+  const race=await Promise.all([call(imports,'imports',ten(f3,k3)),call(imports,'imports',ten(f3,k3,5,{newCategoryName:'Categoria da nova revisão'}))]);
+  assert.deepEqual(statuses(race),[200,201]);assert.equal(await batchesOf(f3),1);
+  const winner=race.find(r=>r.status===201),loser=race.find(r=>r.status===200);
+  assert.equal(loser.body.batch.id,winner.body.batch.id);assert.equal(loser.body.batch.itemCount,winner.body.batch.itemCount,'a resposta perdedora descreve o lote vencedor');
+  assert.deepEqual(await batchOf(winner.body.batch.id),{items:winner.body.batch.itemCount,cents:winner.body.batch.totalCents});
+ }
+ // 4. Original never received: the new review is the only write and its own content is recorded.
+ const f4='e4'.repeat(32),k4='importacao-nunca-chegou1';
+ assert.equal((await call(imports,'imports',{...ten(f4,k4),rows:[]})).status,400,'verificação: ainda não registrada');
+ const only=await call(imports,'imports',ten(f4,k4,5));assert.equal(only.status,201);assert.equal(only.body.batch.itemCount,5);
+ assert.deepEqual(await batchOf(only.body.batch.id),{items:5,cents:15000});
+ assert.equal((await call(imports,'imports',ten(f4,k4))).body.batch.itemCount,5,'a original atrasada recebe o lote de 5, nada é gravado');assert.equal(await batchesOf(f4),1);
+ // 6. After the pending import is resolved, a NEW key imports the same file with another selection on purpose.
+ const again=await call(imports,'imports',ten(f1,'importacao-intencional-01',5));
+ assert.equal(again.status,201);assert.equal(again.body.batch.itemCount,5);assert.equal(await batchesOf(f1),2);
+ assert.deepEqual(await batchOf(original.body.batch.id),{items:10,cents:55000},'o lote original continua intacto');
+});
+
 test('D1: isolamento entre famílias — a mesma chave em Aurora e Ipê gera operações independentes e nada vaza',async()=>{
  const {finance}=wrapped(),key='familias-chave-00001';
  const aurora=await call(finance,'finance',expense(key,{amount:'11,00'}));assert.equal(aurora.status,201);

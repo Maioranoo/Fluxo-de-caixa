@@ -9,7 +9,7 @@ import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, validateImportPayload } from "../../
 import { isValidMonthInput, normalizeCategoryName, parsePositiveSafeInteger } from "../../lib/validation.ts";
 import { markErrorObserved, measureOperation } from "../../lib/server/observability/measure.ts";
 import { observabilityForRequest } from "../../lib/server/observability/runtime.ts";
-import { IDEMPOTENCY_CONFLICT, IDEMPOTENCY_KEY_ERROR, IDEMPOTENCY_UNAVAILABLE, isMissingIdempotencyTable, parseIdempotencyKey, requestHash, sameRequest } from "../../lib/server/request-idempotency.ts";
+import { IDEMPOTENCY_CODES, IDEMPOTENCY_CONFLICT, IDEMPOTENCY_KEY_ERROR, IDEMPOTENCY_UNAVAILABLE, isMissingIdempotencyTable, parseIdempotencyKey, requestHash, sameRequest } from "../../lib/server/request-idempotency.ts";
 
 export async function GET(request: Request) {
   const { logger } = observabilityForRequest(request), started = performance.now();
@@ -50,14 +50,20 @@ export async function POST(request: Request) {
     const idempotency = parseIdempotencyKey(body);
     if (!idempotency.ok) return Response.json({ error: IDEMPOTENCY_KEY_ERROR }, { status: 400 });
     const key = idempotency.key;
+    const db = getDb();
+    // The identity of an import INTENT is the file and its destination month, not the reviewed rows: after the original
+    // commit, a new preview of the same file changes (rows flagged as possible duplicates and unselected, learned
+    // categories), so the reviewed rows could never recognize a retry after a reload. Looked up BEFORE validating the
+    // rows: a recovery check (same key, same file, no rows) is answered with the original result and can never write,
+    // because an unknown key falls through to the validation below. A new key still imports the same file again.
+    const identity = key ? importIdentity(body) : null;
+    const hash = identity ? await requestHash("import.commit", identity) : null;
+    if (key && hash) { const previous = await findImportKey(db, context.householdId, key); if (previous) return replayImport(db, context.householdId, previous, hash, logger, started); }
     const payload = validateImportPayload(body);
     if (!payload.ok) return Response.json({ error: payload.error }, { status: 400 });
     if (payload.value.rows.length > MAX_IMPORT_ROWS) return Response.json({ error: "O arquivo deve ter no máximo 5.000 linhas." }, { status: 400 });
-    const db = getDb();
-    // Hash of the validated payload BEFORE category resolution (new category ids are random per attempt).
-    // The file hash alone is never a key: importing the same file again with a new key stays allowed.
-    const hash = key ? await requestHash("import.commit", payload.value) : null;
-    if (key && hash) { const previous = await findImportKey(db, context.householdId, key); if (previous) return replayImport(db, context.householdId, previous, hash, logger, started); }
+    // Same rules as the payload validation; never import with a key that is not recorded together with the batch.
+    if (key && !hash) return Response.json({ error: "Dados de importação inválidos." }, { status: 400 });
     const selected = payload.value.rows.filter(row => row.selected);
     const [ownedCategories, ownedPayments, ownedMembers] = await Promise.all([
       db.select({ id: categories.id, name: categories.name }).from(categories).where(and(eq(categories.householdId, context.householdId), eq(categories.kind, "expense"))),
@@ -124,11 +130,16 @@ export async function POST(request: Request) {
     logger.info("import_completed", { operation: "import.commit", outcome: "success", durationMs: performance.now() - started, count: selected.length, mode: payload.value.mode });
     return Response.json({ batch: { id: batchId, itemCount: selected.length, totalCents },affectedMonths:[payload.value.referenceMonth], ...(key ? { replayed: false } : {}) }, { status: 201 });
   } catch (error) {
-    if (isMissingIdempotencyTable(error)) return Response.json({ error: IDEMPOTENCY_UNAVAILABLE }, { status: 503 });
+    if (isMissingIdempotencyTable(error)) return Response.json({ error: IDEMPOTENCY_UNAVAILABLE, code: IDEMPOTENCY_CODES.unavailable }, { status: 503 });
     return routeError(error, logger, started, "import.commit");
   }
 }
 
+/** File + destination month: what identifies one import intent (see POST). Null when either is malformed. */
+function importIdentity(body: Record<string, unknown>) {
+  if (typeof body.fileHash !== "string" || !/^[a-f0-9]{64}$/i.test(body.fileHash) || !isValidMonthInput(body.referenceMonth)) return null;
+  return { fileHash: body.fileHash.toLowerCase(), referenceMonth: body.referenceMonth as string };
+}
 // Only reached when the request carries an idempotency key; always scoped to the caller's family.
 async function findImportKey(db: ReturnType<typeof getDb>, householdId: number, key: string) {
   const [record] = await db.select({ operation: requestIdempotency.operation, requestHash: requestIdempotency.requestHash, importBatchId: requestIdempotency.importBatchId })
@@ -137,7 +148,7 @@ async function findImportKey(db: ReturnType<typeof getDb>, householdId: number, 
 }
 /** Original result of an already committed import; nothing is written. Deleted later → `batch: null`, never re-imported. */
 async function replayImport(db: ReturnType<typeof getDb>, householdId: number, record: NonNullable<Awaited<ReturnType<typeof findImportKey>>>, hash: string, logger: ReturnType<typeof observabilityForRequest>["logger"], started: number) {
-  if (!sameRequest(record, "import.commit", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT }, { status: 409 });
+  if (!sameRequest(record, "import.commit", hash)) return Response.json({ error: IDEMPOTENCY_CONFLICT, code: IDEMPOTENCY_CODES.conflict }, { status: 409 });
   const [batch] = record.importBatchId ? await db.select({ id: importBatches.id, itemCount: importBatches.itemCount, totalCents: importBatches.totalCents, referenceMonth: importBatches.referenceMonth }).from(importBatches).where(and(eq(importBatches.id, record.importBatchId), eq(importBatches.householdId, householdId))).limit(1) : [];
   logger.info("import_completed", { operation: "import.commit", outcome: "replayed", durationMs: performance.now() - started, count: batch?.itemCount ?? 0 });
   return Response.json({ batch: batch ? { id: batch.id, itemCount: batch.itemCount, totalCents: batch.totalCents } : null, affectedMonths: batch ? [batch.referenceMonth] : [], replayed: true }, { status: 200 });

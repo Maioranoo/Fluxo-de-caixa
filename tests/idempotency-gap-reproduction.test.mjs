@@ -20,6 +20,7 @@ import * as batching from '../app/lib/server/d1-insert-batching.ts';
 import * as routeOutcome from '../app/lib/server/observability/route-outcome.ts';
 import * as saoPauloCalendar from '../app/lib/server/sao-paulo-calendar.ts';
 import * as requestIdempotency from '../app/lib/server/request-idempotency.ts';
+import * as entry from '../app/lib/entry-idempotency.ts';
 const require=createRequire(import.meta.url);
 const routeLogs=[];const routeObservability={observabilityForRequest:()=>({logger:{debug(){},info:(event,fields)=>routeLogs.push({level:'info',event,fields}),warn:(event,fields)=>routeLogs.push({level:'warn',event,fields}),error:(event,fields)=>routeLogs.push({level:'error',event,fields})}})};
 function load(path,bindings){const output=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const mod={exports:{}};new Function('require','module','exports',output)(name=>name in bindings?bindings[name]:require(name),mod,mod.exports);return mod.exports;}
@@ -39,10 +40,8 @@ function fixture(schemaVersion=Infinity){
  return {sqlite,api,finance,imports,req};
 }
 
-// Audit finding (Etapa 7), now split in two:
-// - WITH an idempotency key (migration 0012 + server): retries never duplicate. Regular tests below.
-// - WITHOUT a key (the current forms, which do not send one yet): the legacy behavior still duplicates.
-//   Those stay `todo` until the interface step sends the key; they document the remaining exposure.
+// Audit finding (Etapa 7), now fixed end to end: the server deduplicates requests carrying an idempotency key
+// (migration 0012) and the forms always send one. Only legacy clients without a key keep the old behavior.
 const importPayload=()=>({fileName:'extrato.csv',fileHash:'a'.repeat(64),sourceType:'csv',mode:'minimal',referenceMonth:'2026-11',rows:[{clientId:'linha-1',selected:true,amountCents:12345,description:'Mercado'},{clientId:'linha-2',selected:true,amountCents:6789,description:'Farmácia'}]});
 const payments=sqlite=>sqlite.exec("INSERT OR IGNORE INTO payment_methods(household_id,key,name,is_card) VALUES(1,'pix','Pix',0),(1,'card','Cartão',1)");
 const count=(sqlite,table,where='household_id=1')=>sqlite.prepare(`SELECT count(*) n FROM ${table} WHERE ${where}`).get().n;
@@ -84,7 +83,7 @@ test('com chave: mesma chave com conteúdo diferente é recusada (409) sem grava
  assert.equal((await send(finance,'finance',{...expense,idempotencyKey:'conflito-chave-00001'})).status,201);
  const before=count(sqlite,'expenses');
  const changed=await send(finance,'finance',{...expense,amount:'46,90',idempotencyKey:'conflito-chave-00001'});
- assert.equal(changed.status,409);assert.match(changed.body.error,/dados diferentes/);
+ assert.equal(changed.status,409);assert.match(changed.body.error,/dados diferentes/);assert.equal(changed.body.code,'idempotency_conflict','código legível pelo cliente');
  assert.equal((await send(finance,'finance',{...installments,idempotencyKey:'conflito-chave-00001'})).status,409,'outra operação com a mesma chave');
  assert.equal((await send(imports,'imports',{...importPayload(),idempotencyKey:'conflito-chave-00001'})).status,409,'importação com chave de despesa');
  assert.equal(count(sqlite,'expenses'),before);assert.equal(count(sqlite,'import_batches'),0);
@@ -99,31 +98,96 @@ test('banco sem a migration 0012 (schema 11): sem chave segue funcionando; com c
  assert.equal((await send(imports,'imports',importPayload())).status,201);
  const before={expenses:count(sqlite,'expenses'),batches:count(sqlite,'import_batches'),incomes:count(sqlite,'incomes')};
  for(const [route,path,body] of [[finance,'finance',{...expense,idempotencyKey:'schema-onze-000001'}],[finance,'finance',{...installments,idempotencyKey:'schema-onze-000002'}],[imports,'imports',{...importPayload(),idempotencyKey:'schema-onze-000003'}]]){
-  const r=await send(route,path,body);assert.equal(r.status,503);assert.match(r.body.error,/Nada foi gravado/);
+  const r=await send(route,path,body);assert.equal(r.status,503);assert.match(r.body.error,/Nada foi gravado/);assert.equal(r.body.code,'idempotency_unavailable');
  }
  assert.deepEqual({expenses:count(sqlite,'expenses'),batches:count(sqlite,'import_batches'),incomes:count(sqlite,'incomes')},before);
 });
 
-test('sem chave (formulários atuais): repetir o commit de importação ainda grava outro lote',{todo:'proteção exige que a interface envie idempotencyKey (próxima etapa)'},async()=>{
- const {imports,sqlite}=setup();
- assert.equal((await send(imports,'imports',importPayload())).status,201);
- const before={batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')};
- await send(imports,'imports',importPayload());
- assert.deepEqual({batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')},before,'sem chave o servidor não distingue um retry de uma nova importação');
+// Former `todo` reproductions, now effective: the interface flow (app/lib/entry-idempotency.ts, used by the expense,
+// income and import forms) always sends a key and reuses it after a lost response, a double click or a reload.
+const memoryStore=()=>{const map=new Map();return {map,getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
+const viewer='c'.repeat(32);
+const lost=send=>async()=>{await send();throw new TypeError('Failed to fetch');}; // server committed, response never arrived
+
+test('fluxo da interface: importação com resposta perdida é reenviada com a mesma chave e não grava outro lote',async()=>{
+ entry.resetEntryIntents();const {imports,sqlite}=setup(),store=memoryStore(),intent=()=>entry.entryIntent('1',viewer,'import',store);
+ const first=intent().begin();
+ const outcome=await entry.sendEntry(lost(()=>imports.POST(fixtureReq('imports',{...importPayload(),idempotencyKey:first.key}))));
+ assert.equal(outcome.kind,'uncertain');intent().settle(first.key,outcome,first.wasUncertain);
+ const before={batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')};assert.equal(before.batches,1,'o servidor gravou a primeira tentativa');
+ const retry=intent().begin();assert.equal(retry.key,first.key,'nenhuma chave nova depois do timeout');
+ const second=await entry.sendEntry(()=>imports.POST(fixtureReq('imports',{...importPayload(),idempotencyKey:retry.key})));
+ assert.equal(second.kind,'replayed');intent().settle(retry.key,second,retry.wasUncertain);
+ assert.deepEqual({batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')},before);
+ assert.notEqual(intent().begin().key,first.key,'confirmada a intenção, a próxima importação recebe outra chave');
 });
 
-test('sem chave (formulários atuais): repetir a criação de uma despesa ainda cria outro gasto',{todo:'proteção exige que a interface envie idempotencyKey (próxima etapa)'},async()=>{
- const {finance,sqlite}=setup();
- assert.equal((await send(finance,'finance',expense)).status,201);
- const before=count(sqlite,'expenses');await send(finance,'finance',expense);
- assert.equal(count(sqlite,'expenses'),before);
+test('fluxo da interface: recarregar com importação pendente e selecionar de novo o arquivo recupera o lote original sem duplicar',async()=>{
+ entry.resetEntryIntents();const {imports,sqlite}=setup(),store=memoryStore(),intent=()=>entry.entryIntent('1',viewer,'import',store);
+ const probe=(key,extra={})=>({...importPayload(),rows:[],idempotencyKey:key,...extra}); // verification only: no rows
+ // 1. A first attempt timed out before reaching the server (nothing recorded): the import is pending.
+ const timedOut=intent().begin();intent().settle(timedOut.key,{kind:'uncertain'},timedOut.wasUncertain);
+ // Checking the file can never import; the key and its uncertainty are kept.
+ const pending=intent().begin();assert.equal(pending.key,timedOut.key);
+ const early=await entry.sendEntry(()=>imports.POST(fixtureReq('imports',probe(pending.key))));
+ assert.equal(early.kind,'rejected');intent().settle(pending.key,early,pending.wasUncertain);
+ assert.equal(count(sqlite,'import_batches'),0,'a verificação sem linhas nunca grava');assert.equal(intent().recovered(),true,'a chave continua pendente');
+ // 2. The original commit arrives (response lost); the tab is reloaded (memory gone, only the key survives).
+ const original=intent().begin();assert.equal(original.key,pending.key);
+ assert.equal((await entry.sendEntry(lost(()=>imports.POST(fixtureReq('imports',{...importPayload(),idempotencyKey:original.key}))))).kind,'uncertain');
+ intent().settle(original.key,{kind:'uncertain'},original.wasUncertain);entry.resetEntryIntents();
+ const before={batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')};assert.equal(before.batches,1);
+ assert.equal(intent().recovered(),true,'depois de recarregar, a tela sabe que há uma importação pendente');
+ // 3. Same file selected again: recognized from the original result, nothing written.
+ const check=intent().begin();
+ const recovered=await entry.sendEntry(()=>imports.POST(fixtureReq('imports',probe(check.key))));
+ assert.equal(recovered.kind,'replayed');assert.ok(recovered.body.batch?.id>0);intent().settle(check.key,recovered,check.wasUncertain);
+ assert.deepEqual({batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')},before);assert.equal(intent().recovered(),false,'pendência resolvida');
+ // The re-preview of the same file differs (rows flagged as duplicates and unselected): still the same intent.
+ const rereviewed={...importPayload(),idempotencyKey:check.key,rows:importPayload().rows.map(row=>({...row,selected:row.clientId==='linha-1',warnings:['possible_duplicate']}))};
+ assert.equal((await send(imports,'imports',rereviewed)).body.replayed,true,'mesmo arquivo com outra revisão: reconhecido, sem novo lote');
+ // Another file or destination month with the same key: conflict, never a second batch.
+ assert.equal((await send(imports,'imports',probe(check.key,{fileHash:'b'.repeat(64)}))).body.code,'idempotency_conflict');
+ assert.equal((await send(imports,'imports',probe(check.key,{referenceMonth:'2026-12'}))).body.code,'idempotency_conflict');
+ assert.deepEqual({batches:count(sqlite,'import_batches'),expenses:count(sqlite,'expenses')},before);
+ // Intentional independent import of the same file: a NEW key imports it again.
+ const independent=intent().begin();assert.notEqual(independent.key,check.key);
+ assert.equal((await send(imports,'imports',{...importPayload(),idempotencyKey:independent.key})).status,201);
+ assert.equal(count(sqlite,'import_batches'),2);
 });
 
-test('sem chave (formulários atuais): repetir uma compra parcelada ainda duplica as parcelas',{todo:'proteção exige que a interface envie idempotencyKey (próxima etapa)'},async()=>{
+test('fluxo da interface: clique duplo e timeout na criação de despesa nunca criam um segundo gasto',async()=>{
+ entry.resetEntryIntents();const {finance,sqlite}=setup(),store=memoryStore(),intent=()=>entry.entryIntent('1',viewer,'expense',store);
+ const a=intent().begin(),b=intent().begin();assert.equal(a.key,b.key,'dois cliques na mesma intenção usam a mesma chave');
+ const results=await Promise.all([a,b].map(attempt=>entry.sendEntry(()=>finance.POST(fixtureReq('finance',{...expense,idempotencyKey:attempt.key})))));
+ assert.deepEqual(results.map(r=>r.kind).sort(),['created','replayed']);
+ results.forEach((r,i)=>intent().settle([a,b][i].key,r,[a,b][i].wasUncertain));
+ const c=intent().begin();assert.notEqual(c.key,a.key);
+ const timeout=await entry.sendEntry(lost(()=>finance.POST(fixtureReq('finance',{...expense,description:'Café',idempotencyKey:c.key}))));
+ intent().settle(c.key,timeout,c.wasUncertain);
+ const resend=intent().begin();assert.equal(resend.key,c.key);
+ assert.equal((await entry.sendEntry(()=>finance.POST(fixtureReq('finance',{...expense,description:'Café',idempotencyKey:resend.key})))).kind,'replayed');
+ assert.equal(count(sqlite,'expenses',"household_id=1 AND description='Padaria'"),1);assert.equal(count(sqlite,'expenses',"household_id=1 AND description='Café'"),1);
+});
+
+test('fluxo da interface: compra parcelada enviada antes de recarregar a página não duplica as parcelas',async()=>{
+ entry.resetEntryIntents();const {finance,sqlite}=setup(),store=memoryStore();
+ const before=entry.entryIntent('1',viewer,'expense',store).begin();
+ await entry.sendEntry(lost(()=>finance.POST(fixtureReq('finance',{...installments,idempotencyKey:before.key}))));
+ entry.resetEntryIntents(); // reload: only the tab storage remains (key and timestamps, no content)
+ const reloaded=entry.entryIntent('1',viewer,'expense',store);assert.equal(reloaded.recovered(),true);
+ const again=reloaded.begin();assert.equal(again.key,before.key);
+ const outcome=await entry.sendEntry(()=>finance.POST(fixtureReq('finance',{...installments,idempotencyKey:again.key})));
+ assert.equal(outcome.kind,'replayed');assert.equal(outcome.body.expenses.length,3);reloaded.settle(again.key,outcome,again.wasUncertain);
+ assert.equal(count(sqlite,'expenses',"household_id=1 AND description LIKE 'Geladeira%'"),3,'3 parcelas continuam 3');
+ const edited=entry.entryIntent('1',viewer,'expense',store).begin();
+ assert.notEqual(edited.key,before.key,'após a repetição reconhecida, um novo lançamento tem outra chave');
+});
+
+test('contrato legado: clientes antigos sem chave mantêm o comportamento anterior (sem proteção contra duplicidade)',async()=>{
  const {finance,sqlite}=setup();
- assert.equal((await send(finance,'finance',installments)).status,201);
- const before=count(sqlite,'expenses');await send(finance,'finance',installments);
- assert.equal(count(sqlite,'expenses'),before);
+ assert.equal((await send(finance,'finance',expense)).status,201);assert.equal((await send(finance,'finance',expense)).status,201);
+ assert.equal(count(sqlite,'expenses',"household_id=1 AND description='Padaria'"),2,'só a chave de idempotência garante a não duplicação');
 });
 
 test('linha de base (sem chave): cada commit válido grava exatamente um lote com suas linhas, de forma atômica',async()=>{

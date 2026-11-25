@@ -30,6 +30,7 @@ import { ExpenseTable, IncomeTable } from "./transactions";
 import { DialogFrame, Empty, IconButton, LoadingSkeleton, Panel, StatusNotice, useMobileEditorFocus, EditorFrame, useResponsiveConfirm } from "./ui";
 import { mobileActiveDestination, mobileLaunchTarget, mobileNavigationItems } from "../lib/mobile-navigation";
 import { createFinanceClient, type FinancePayload } from "../lib/finance-client";
+import { ENTRY_MESSAGES, entryIntent, sendEntry } from "../lib/entry-idempotency";
 import {createStatementClient} from "../lib/statement-client";
 import {mergeSavedExpense,mergeSavedIncome} from "../lib/monthly-records";
 import { adoptLoadedHousehold, chooseHousehold, formatMoney, groupExpenseCategories, groupTotals, isCardPayment as paymentIsCard, type Category, type CategoryFilter, type CategoryKind, type Expense, type FinanceData, type Household, type HouseholdSelection, type Income, type Member, type Payment } from "../lib/finance-ui";
@@ -115,7 +116,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
   const [deletingCategory, setDeletingCategory] = useState(false);
   const [categoryDeleteError, setCategoryDeleteError] = useState("");
   const [showImport, setShowImport] = useState(false);
-  const [confirmedImport, setConfirmedImport] = useState<{ householdId: string; month: string } | null>(null);
+  const [confirmedImport, setConfirmedImport] = useState<{ householdId: string; month: string; message?: string; tone?: "success" | "info" } | null>(null);
   const [mobileMenu, setMobileMenu] = useState<"launch" | "more" | null>(null);
   const [historyPending,setHistoryPending]=useState<MobileRoute|null>(null);
   const [navigationPrompt,setNavigationPrompt]=useState<((allowed:boolean)=>void)|null>(null);
@@ -140,6 +141,9 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
     if(target?.householdId===selectedHousehold)target.afterMutation(validBudgetMonths(months));
   }
   const [pendingOperationKeys, setPendingOperationKeys] = useState<string[]>([]);
+  // After a reload, tell the person (once per family) that an earlier entry is still unconfirmed. Saving the same
+  // entry again reuses its key and is recognized by the server; nothing is inferred about whether it was recorded.
+  const recoveredNotice = useRef("");
   const currentScope = useRef({ key: `${selectedHousehold}:${month}`, version: 0 });
   const incomeReload = useRef<{ householdId: number; allowIncome: boolean } | null>(null);
   const isPending = (name: string) => pendingOperationKeys.includes(`${selectedHousehold}:${month}:${name}`);
@@ -199,6 +203,11 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
         setLoadedQuery(queryKey); return;
       }
       setQueryError(""); setAccessError(null); setData(payload);
+      const recoveredScope = `${payload.household.id}:${payload.viewerKey ?? ""}`;
+      if (payload.viewerKey && recoveredNotice.current !== recoveredScope) {
+        recoveredNotice.current = recoveredScope;
+        if ((["expense", "income"] as const).some(operation => entryIntent(String(payload.household!.id), payload.viewerKey, operation).recovered())) setNotice(ENTRY_MESSAGES.recovered, "info");
+      }
       if (currentScope.current.key === `:${month}`) currentScope.current = { key: `${payload.household.id}:${month}`, version: currentScope.current.version + 1 };
       setHouseholdSelection(current => adoptLoadedHousehold(current, String(payload.household!.id)));
       const person = payload.currentMember || payload.members[0]?.name || "";
@@ -270,17 +279,27 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
       setData(current => ({ ...current, expenses: [...current.expenses, ...optimistic.filter(item => item.occurredAt.startsWith(month))] }));
       if (window.matchMedia("(max-width: 800px)").matches) setMobileStatementType("expense");
       setTab("gastos"); setNotice("Salvando gasto…", "info");
+      // One idempotency key per intent (family + person): retries, double clicks and lost responses never duplicate.
+      const intent = entryIntent(selectedHousehold, data.viewerKey, "expense"), attempt = intent.begin();
       try {
-        const response = await financeClient.write("/api/finance", { method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "expense", ...form }) });
-        const result = await response.json() as { error?: string; installments?: number; expenses?: Expense[];affectedMonths?:string[] };
-        if(response.ok&&Array.isArray(result.expenses)&&result.expenses.length)verifyCommittedMonths(result.affectedMonths);
-      if (!isCurrent()) return;
-        if (!response.ok || !Array.isArray(result.expenses) || !result.expenses.length) { setData(current => ({ ...current, expenses: current.expenses.filter(item => !temporaryIds.has(item.id)) })); return setNotice(result.error ?? "Não foi possível salvar.", "error"); }
-        setData(current => ({ ...current, expenses: [...current.expenses.filter(item => !temporaryIds.has(item.id)), ...(result.expenses ?? []).filter(item => expenseInMonth(item, month))].sort((a,b) => expenseDateKey(a).localeCompare(expenseDateKey(b)) || a.id - b.id) }));
+        const outcome = await sendEntry<{ error?: string; code?: string; replayed?: boolean; installments?: number; expenses?: Expense[];affectedMonths?:string[] }>(() => financeClient.write("/api/finance", { method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "expense", ...form, idempotencyKey: attempt.key }) }));
+        intent.settle(attempt.key, outcome, attempt.wasUncertain);
+        const dropTemporary = () => setData(current => ({ ...current, expenses: current.expenses.filter(item => !temporaryIds.has(item.id)) }));
+        const saved = outcome.kind === "created" || outcome.kind === "replayed" ? outcome.body : null;
+        if (saved && Array.isArray(saved.expenses) && saved.expenses.length) verifyCommittedMonths(saved.affectedMonths);
+        if (!isCurrent()) return;
+        // The original entry exists: invalidate cached reads so the Extrato shows it, without forcing a reload of this view.
+        if (outcome.kind === "conflict") { dropTemporary(); financeClient.invalidate(); statementClient.invalidate(); return setNotice(outcome.message, "error"); }
+        if (outcome.kind !== "created" && outcome.kind !== "replayed") { dropTemporary(); return setNotice(outcome.message || "Não foi possível salvar.", "error"); }
+        const created = Array.isArray(saved?.expenses) ? saved.expenses : [];
+        // Replay of an operation whose entries were deleted afterwards: never show them as active again.
+        if (!created.length) { dropTemporary(); return setNotice(outcome.kind === "replayed" ? "Este gasto já tinha sido registrado e depois excluído. Nada foi gravado novamente." : "O servidor não confirmou o resultado. Confira o Extrato.", outcome.kind === "replayed" ? "info" : "error"); }
+        const createdIds = new Set(created.map(item => item.id));
+        setData(current => ({ ...current, expenses: [...current.expenses.filter(item => !temporaryIds.has(item.id) && !createdIds.has(item.id)), ...created.filter(item => expenseInMonth(item, month))].sort((a,b) => expenseDateKey(a).localeCompare(expenseDateKey(b)) || a.id - b.id) }));
         setForm({ ...form, amount: "", description: "", installments: "1", occurredAt: today() });
-        setNotice(result.installments && result.installments > 1 ? `${result.installments} parcelas lançadas nos próximos meses.` : "Gasto salvo com sucesso.", "success");
-      } catch { if (!isCurrent()) return; setData(current => ({ ...current, expenses: current.expenses.filter(item => !temporaryIds.has(item.id)) })); setNotice("Falha de conexão. A operação não foi confirmada; confira os registros antes de tentar novamente. Seus dados continuam preenchidos.", "error"); }
-      finally { setSavingExpense(false); }
+        const count = saved?.installments ?? created.length;
+        setNotice(outcome.kind === "replayed" ? "Gasto confirmado. O envio repetido foi reconhecido e nada foi duplicado." : count > 1 ? `${count} parcelas lançadas nos próximos meses.` : "Gasto salvo com sucesso.", "success");
+      } finally { setSavingExpense(false); }
     });
   }
 
@@ -470,16 +489,21 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
       setSavingIncome(true);
       if (temporary.occurredAt.startsWith(month)) setData(current => ({ ...current, incomes: [...current.incomes, temporary] }));
       setNotice("Salvando entrada…", "info");
+      const intent = entryIntent(selectedHousehold, data.viewerKey, "income"), attempt = intent.begin();
       try {
-        const response = await financeClient.write("/api/finance", { method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "income", ...incomeForm }) });
-        const result = await response.json() as { error?: string; income?: Income };
-      if (!isCurrent()) return;
-        if (!response.ok || !result.income) { setData(current => ({ ...current, incomes: current.incomes.filter(item => item.id !== temporary.id) })); return setNotice(result.error ?? "Não foi possível salvar a entrada.", "error"); }
-        setData(current => ({ ...current, incomes: [...current.incomes.filter(item => item.id !== temporary.id), ...(result.income!.occurredAt.startsWith(month) ? [result.income!] : [])] }));
+        const outcome = await sendEntry<{ error?: string; code?: string; replayed?: boolean; income?: Income | null }>(() => financeClient.write("/api/finance", { method: "POST", headers: writeHeaders, body: JSON.stringify({ type: "income", ...incomeForm, idempotencyKey: attempt.key }) }));
+        intent.settle(attempt.key, outcome, attempt.wasUncertain);
+        if (!isCurrent()) return;
+        const dropTemporary = () => setData(current => ({ ...current, incomes: current.incomes.filter(item => item.id !== temporary.id) }));
+        // The original entry exists: invalidate cached reads so the Extrato shows it, without forcing a reload of this view.
+        if (outcome.kind === "conflict") { dropTemporary(); financeClient.invalidate(); statementClient.invalidate(); return setNotice(outcome.message, "error"); }
+        if (outcome.kind !== "created" && outcome.kind !== "replayed") { dropTemporary(); return setNotice(outcome.message || "Não foi possível salvar a entrada.", "error"); }
+        const income = outcome.body.income;
+        if (!income) { dropTemporary(); return setNotice(outcome.kind === "replayed" ? "Esta entrada já tinha sido registrada e depois excluída. Nada foi gravado novamente." : "O servidor não confirmou o resultado. Confira o Extrato.", outcome.kind === "replayed" ? "info" : "error"); }
+        setData(current => ({ ...current, incomes: [...current.incomes.filter(item => item.id !== temporary.id && item.id !== income.id), ...(income.occurredAt.startsWith(month) ? [income] : [])] }));
         setIncomeForm(current => ({ ...current, amount: "", description: "", occurredAt: today() }));
-        setNotice("Entrada salva com sucesso.", "success");
-      } catch { if (!isCurrent()) return; setData(current => ({ ...current, incomes: current.incomes.filter(item => item.id !== temporary.id) })); setNotice("Falha de conexão. A operação não foi confirmada; confira os registros antes de tentar novamente. Seus dados continuam preenchidos.", "error"); }
-      finally { setSavingIncome(false); }
+        setNotice(outcome.kind === "replayed" ? "Entrada confirmada. O envio repetido foi reconhecido e nada foi duplicado." : "Entrada salva com sucesso.", "success");
+      } finally { setSavingIncome(false); }
     });
   }
 
@@ -742,7 +766,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
       {(tab === "novo" || tab === "nova-entrada") && <FinancialFormHeader income={tab === "nova-entrada"} allowIncome={incomeAvailable} onNavigate={openTab}/>}
       {tab === "relatorio" && <MobileReportHeader monthLabel={monthLabel} onOpenMonth={openMobileMonth} onBack={()=>backMobile(()=>commitTab("resumo"))}/>}
       {confirmation}
-      {confirmedImport?.householdId === selectedHousehold && confirmedImport.month === month && <StatusNotice tone="success" message="Importação concluída. Os gastos foram confirmados pelo servidor." onClose={() => setConfirmedImport(null)}/>}
+      {confirmedImport?.householdId === selectedHousehold && confirmedImport.month === month && <StatusNotice tone={confirmedImport.tone ?? "success"} message={confirmedImport.message ?? "Importação concluída. Os gastos foram confirmados pelo servidor."} onClose={() => setConfirmedImport(null)}/>}
       {notice && <StatusNotice message={notice.message} tone={notice.tone} onClose={() => setNoticeState(null)}/>}
       {/* Outside the loading switch: refreshing the dashboard after a settlement must not unmount open details. */}
       {tab === "contas" && String(data.household?.id ?? "") === selectedHousehold && <CommitmentWorkspace key={`${selectedHousehold}:${data.viewerKey??""}`} householdId={selectedHousehold} viewerKey={data.viewerKey} categories={data.categories} members={data.members} payments={data.payments} currentMember={data.currentMember} onBack={()=>backMobile(()=>setMobileMenu("more"))} onFinancialMutation={months=>{verifyCommittedMonths(months);financeClient.invalidate();statementClient.invalidate();setRefreshKey(value=>value+1);}}/>}
@@ -766,7 +790,7 @@ function FinanceDashboardContent({ initialFinance = null }: { initialFinance?: I
           <label>Data<FinancialDateInput disabled={isPending("addExpense")} type="date" min="2000-01-01" max="2200-12-31" value={form.occurredAt} onChange={e => setForm({...form, occurredAt:e.target.value})} required /></label>
           <div className="financial-create-actions wide"><button className="primary wide" type="submit" disabled={savingExpense}>{savingExpense ? "Salvando…" : "Salvar gasto"}</button><button className="financial-create-cancel" type="button" onClick={()=>backMobile(()=>commitTab("gastos"))}>Cancelar</button></div>
         </FeedbackForm></Panel></section>}
-        {tab === "gastos" && <><section className={!showImport ? "expenses-desktop" : undefined}>{showImport ? <Suspense fallback={<LoadingSkeleton/>}><ImportWorkspace key={`${selectedHousehold}-${month}`} month={month} data={data} householdId={selectedHousehold} onFinancialMutation={verifyCommittedMonths} onImported={(confirmed)=>{if (confirmed) setConfirmedImport({ householdId: selectedHousehold, month }); financeClient.invalidate();setRefreshKey(value=>value+1);}} onClose={()=>setShowImport(false)}/></Suspense> : <div className="expense-page-actions"><div><b>Migrou de uma planilha ou recebeu a fatura?</b><span>Importe e confira os gastos antes de salvar.</span></div><button className="primary" type="button" onClick={()=>setShowImport(true)}>Importar arquivo</button></div>}<div className="expense-filter"><div className="expense-filter-fields"><label>Filtrar por categoria<select value={expenseCategory} onChange={e=>{setExpenseCategory(e.target.value);setExpensePage(1)}}><option value="all">Todas as categorias</option>{expenseCategories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Filtrar por pagamento<select value={expensePayment} onChange={e=>{setExpensePayment(e.target.value);setExpensePage(1)}}><option value="all">Todos os pagamentos</option>{payments.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div><div className="expense-filter-summary"><span>{filteredExpenses.length} gasto{filteredExpenses.length === 1 ? "" : "s"} no mês</span><strong>{consultationMoney(filteredTotal)}</strong></div></div><ExpenseTable expenses={visibleFilteredExpenses} concealOnMobile={showImport} categories={data.categories} paymentOptions={payments} paymentName={paymentName} onDelete={removeExpense} onEdit={startExpenseEdit}/>{expensePageCount > 1 && <nav className="import-pagination" aria-label="Páginas dos gastos"><button className="secondary" type="button" disabled={safeExpensePage === 1} onClick={()=>setExpensePage(safeExpensePage - 1)}>Anterior</button><span>Página {safeExpensePage} de {expensePageCount}</span><button className="secondary" type="button" disabled={safeExpensePage === expensePageCount} onClick={()=>setExpensePage(safeExpensePage + 1)}>Próxima</button></nav>}</section></>}
+        {tab === "gastos" && <><section className={!showImport ? "expenses-desktop" : undefined}>{showImport ? <Suspense fallback={<LoadingSkeleton/>}><ImportWorkspace key={`${selectedHousehold}-${month}`} month={month} data={data} householdId={selectedHousehold} onFinancialMutation={verifyCommittedMonths} onImported={(confirmed)=>{if (confirmed) setConfirmedImport({ householdId: selectedHousehold, month, ...(typeof confirmed === "object" ? confirmed : {}) }); financeClient.invalidate();setRefreshKey(value=>value+1);}} onClose={()=>setShowImport(false)}/></Suspense> : <div className="expense-page-actions"><div><b>Migrou de uma planilha ou recebeu a fatura?</b><span>Importe e confira os gastos antes de salvar.</span></div><button className="primary" type="button" onClick={()=>setShowImport(true)}>Importar arquivo</button></div>}<div className="expense-filter"><div className="expense-filter-fields"><label>Filtrar por categoria<select value={expenseCategory} onChange={e=>{setExpenseCategory(e.target.value);setExpensePage(1)}}><option value="all">Todas as categorias</option>{expenseCategories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Filtrar por pagamento<select value={expensePayment} onChange={e=>{setExpensePayment(e.target.value);setExpensePage(1)}}><option value="all">Todos os pagamentos</option>{payments.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div><div className="expense-filter-summary"><span>{filteredExpenses.length} gasto{filteredExpenses.length === 1 ? "" : "s"} no mês</span><strong>{consultationMoney(filteredTotal)}</strong></div></div><ExpenseTable expenses={visibleFilteredExpenses} concealOnMobile={showImport} categories={data.categories} paymentOptions={payments} paymentName={paymentName} onDelete={removeExpense} onEdit={startExpenseEdit}/>{expensePageCount > 1 && <nav className="import-pagination" aria-label="Páginas dos gastos"><button className="secondary" type="button" disabled={safeExpensePage === 1} onClick={()=>setExpensePage(safeExpensePage - 1)}>Anterior</button><span>Página {safeExpensePage} de {expensePageCount}</span><button className="secondary" type="button" disabled={safeExpensePage === expensePageCount} onClick={()=>setExpensePage(safeExpensePage + 1)}>Próxima</button></nav>}</section></>}
         {tab === "nova-entrada" && data.household?.allowIncome && <section className="narrow"><Panel className="mobile-form-panel financial-form-surface" title="Adicionar entrada" eyebrow="Receita"><FeedbackForm feedback={notice} onNavigationDiscard={()=>{setIncomeForm({amount:"",description:"",categoryId:"",person:data.currentMember,occurredAt:today()});setShowIncomeCategoryForm(false);}} className="income-form" onSubmit={addIncome} aria-busy={savingIncome}><label>Valor (R$)<FinancialMoneyInput disabled={isPending("addIncome")} autoFocus inputMode="decimal" maxLength={16} placeholder="0,00" value={incomeForm.amount} onChange={event=>setIncomeForm({...incomeForm,amount:event.target.value})} required/></label><label>Descrição<input disabled={isPending("addIncome")} maxLength={MAX_DESCRIPTION_LENGTH} placeholder="Ex.: Salário" value={incomeForm.description} onChange={event=>setIncomeForm({...incomeForm,description:event.target.value})} required/></label><label>Categoria<div className="select-with-add"><FinancialSelect label="Categoria" categoryOptions={{categories:data.categories,kind:"income"}} disabled={isPending("addIncome")} value={incomeForm.categoryId} onChange={event=>setIncomeForm({...incomeForm,categoryId:event.target.value})} required><option value="">Selecione uma categoria</option>{incomeCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</FinancialSelect><button disabled={isPending("addIncome")} className="add-inline" type="button" aria-label="Adicionar categoria de entrada" title="Adicionar categoria de entrada" onClick={()=>setShowIncomeCategoryForm(value=>!value)}>+</button></div></label>{showIncomeCategoryForm && <div className="payment-popover"><b>Nova categoria de entrada</b><div><input disabled={isPending("addIncome")} autoFocus maxLength={MAX_CATEGORY_LENGTH} placeholder="Ex.: Salário ou Benefício" value={incomeCategoryName} onChange={event=>setIncomeCategoryName(event.target.value)} required/><button disabled={isPending("addIncome") || isPending("addIncomeCategory")} className="primary" type="button" onClick={event=>void addIncomeCategory(event)}>Adicionar</button><button disabled={isPending("addIncome")} className="secondary" type="button" onClick={()=>{setIncomeCategoryName("");setShowIncomeCategoryForm(false)}}>Cancelar</button></div></div>}<label>Quem lançou?<FinancialSelect label="Integrante" disabled={isPending("addIncome")} value={incomeForm.person || data.currentMember} onChange={event=>setIncomeForm({...incomeForm,person:event.target.value})} required><option value="">Selecione</option>{data.members.map(member=><option key={member.id} value={member.name}>{member.name}</option>)}</FinancialSelect></label><label>Data<FinancialDateInput disabled={isPending("addIncome")} type="date" min="2000-01-01" max="2200-12-31" value={incomeForm.occurredAt} onChange={event=>setIncomeForm({...incomeForm,occurredAt:event.target.value})} required/></label><div className="financial-create-actions wide"><button className="primary" type="submit" disabled={savingIncome}>{savingIncome ? "Salvando…" : "Salvar entrada"}</button><button className="financial-create-cancel" type="button" onClick={()=>backMobile(()=>commitTab("entradas"))}>Cancelar</button></div></FeedbackForm></Panel></section>}
         {((tab === "gastos" && !showImport) || (tab === "entradas" && incomeAvailable)) && <MobileStatement historical={{client:statementClient,month,revision:data,navigation:statementNavigation,onReadiness:markStatementReadiness}} householdId={selectedHousehold} key={`${selectedHousehold}:${month}`} expenses={data.expenses} incomes={data.incomes} allowIncome={incomeAvailable} type={tab === "entradas" ? "income" : mobileStatementType} monthLabel={monthLabel} initialCategory={reportStatementLink?.householdId===selectedHousehold && reportStatementLink.month===month ? reportStatementLink.category : undefined} onReturnToReport={reportStatementLink?.householdId===selectedHousehold ? returnToReport : undefined} categories={data.categories} payments={data.payments} paymentName={paymentName} onTypeChange={value=>{setMobileStatementType(value);if(tab === "entradas")setTab("gastos");}} onOpenMonth={openMobileMonth} onImport={openImport} onNewExpense={()=>openTab("novo")} onEditExpense={editMobileExpense} onDeleteExpense={id=>navigateMobile(()=>removeExpense(id))} onEditIncome={editMobileIncome} onDeleteIncome={removeIncome} deletingIncome={isPending("removeIncome")}/>}
         {tab === "entradas" && data.household?.allowIncome && <section className="income-desktop"><div className="income-month-head"><div><span>Entradas do mês</span><strong>{formatMoney(incomeTotal)}</strong></div><small>{data.incomes.length} entrada{data.incomes.length === 1 ? "" : "s"} em {monthLabel}</small></div><Panel title="Entradas por categoria"><Bars rows={incomeByCategory} emptyText="Sem entradas neste mês."/></Panel><div className="income-history"><div className="expense-filter"><label>Filtrar entradas por categoria<select value={incomeCategory} onChange={event=>setIncomeCategory(event.target.value)}><option value="all">Todas as categorias</option>{incomeCategories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}{data.incomes.some(item=>item.categoryId===null)&&<option value="uncategorized">Sem categoria</option>}</select></label><div className="expense-filter-summary"><span>{filteredIncomes.length} entrada{filteredIncomes.length === 1 ? "" : "s"} no mês</span><strong>{formatMoney(filteredIncomeTotal)}</strong></div></div><Panel title={`Entradas de ${monthLabel}`}><IncomeTable incomes={filteredIncomes} categories={data.categories} busy={isPending("removeIncome")} onDelete={removeIncome} onEdit={startIncomeEdit}/></Panel></div></section>}

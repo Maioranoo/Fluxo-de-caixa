@@ -1,6 +1,6 @@
 # Idempotência de importações e lançamentos manuais
 
-Situação: **Etapa 1 (infraestrutura e backend) implementada, aguardando aprovação.** A proteção só vale para requisições que enviam `idempotencyKey`. **Os formulários atuais ainda não enviam a chave**, então a correção **não está completa** até a etapa de interface. A migration `0012` foi criada e testada somente em D1 descartável. Ela **não** foi aplicada no D1 da revisão (porta 5174) nem em produção.
+Situação: **backend commitado** (`03af0af`, migration `0012` e chave opcional). A **integração no front-end está implementada e aguardando revisão** (sem commit): despesas, parcelas, receitas e importações enviam a chave. A migration `0012` foi aplicada em D1 descartáveis e, em 25/11/2026, no D1 local da revisão (porta 5174), com autorização, depois de backup validado e ensaio numa cópia. Todas as tabelas anteriores ficaram idênticas. Ela **não** foi aplicada em produção.
 
 ## Problema
 
@@ -45,13 +45,20 @@ Um `CHECK` restringe quais referências cada operação pode ter.
 - **Primeira vez com a chave:** `201`, com a mesma resposta de antes e mais `replayed: false`.
 - **Mesma chave e mesmo conteúdo:** `200` com `replayed: true` e as referências originais (`expenses`, `income` ou `batch`), sem gravar nada.
   - Se o lançamento foi excluído depois: `expenses: []`, `income: null` ou `batch: null`, e nada é recriado.
-- **Mesma chave com outro conteúdo ou outra operação:** `409`, nada gravado.
-- **Chave enviada a um banco sem a 0012:** `503`, nada gravado. A rota falha fechada: nunca grava sem a proteção pedida.
+- **Mesma chave com outro conteúdo ou outra operação:** `409` com `code: "idempotency_conflict"`, nada gravado. Outros 409 da importação (por exemplo, categoria alterada) não têm esse código.
+- **Chave enviada a um banco sem a 0012:** `503` com `code: "idempotency_unavailable"`, nada gravado. A rota falha fechada: nunca grava sem a proteção pedida.
 
 O hash usa só o conteúdo normalizado, calculado antes das validações que dependem do banco:
 - **despesa:** valor em centavos, descrição, categoria, pagamento, integrante, data e parcelas pedidas;
 - **receita:** valor em centavos, descrição, categoria, integrante e data;
-- **importação:** a prévia validada inteira, antes de resolver as categorias novas (cujos ids mudam a cada tentativa).
+- **importação:** o arquivo (`fileHash`) e o mês de destino. A revisão (linhas, seleção, categorias) não entra: depois da gravação original, uma nova prévia do mesmo arquivo muda (linhas marcadas como possível duplicidade e desmarcadas, categorias aprendidas), e a revisão nunca reconheceria uma repetição depois de recarregar. Por isso a chave é consultada **antes** da validação das linhas: uma verificação com a mesma chave, o mesmo arquivo e nenhuma linha recebe o resultado original e nunca grava, porque uma chave desconhecida cai na validação e é recusada com 400. Uma confirmação com a mesma chave e outra revisão do mesmo arquivo devolve o lote original, sem aplicar a nova revisão.
+
+**Segurança semântica (decisão revisada):** com a identidade por arquivo e mês, uma seleção diferente pode receber a resposta de uma operação anterior. Para que nunca pareça aplicada:
+- **Repetição reconhecida (`200`, `replayed: true`):** a tela nunca usa o sucesso comum ("Importação concluída"). Mostra que o servidor reconheceu a importação **original** deste arquivo, com o resumo devolvido pelo próprio servidor (quantidade de gastos e total do lote gravado). Na confirmação, acrescenta que **a seleção atual não foi aplicada**. A conferência é descartada e o histórico é atualizado.
+- **Criada (`201`) depois de uma tentativa incerta com a mesma chave:** a confirmação diz que **esta conferência** foi registrada, com o resumo do servidor, e que a tentativa anterior não foi nem poderá mais ser registrada. Isso é comprovado, porque a chave agora pertence a este lote.
+- **Original ainda em trânsito:** as duas usam a mesma chave, então só uma é gravada. Quem perde recebe `200` com o resumo do lote vencedor, nunca o próprio conteúdo. O aviso "ainda não há confirmação" antecipa isso antes da confirmação.
+- **Por que não comparar a seleção atual com a original:** isso exigiria guardar linhas ou valores no navegador, o que é proibido por privacidade. O resumo do servidor é a fonte confiável do que foi gravado.
+- **Nova intenção:** uma chave nova só é gerada depois de um resultado comprovado (`201`, `replayed` ou `409` com código). Enquanto houver incerteza, qualquer confirmação usa a chave pendente, e nada pode ser gravado duas vezes.
 
 ## Atomicidade e concorrência
 
@@ -83,17 +90,46 @@ Como verificado em D1 real (Miniflare), detalhes em `tests/integration/request-i
 
 Nada muda para quem não envia a chave: mesmas validações, mesmas respostas, sem campos novos e sem consulta à tabela nova. A garantia de não duplicar **exige** a chave. Hoje, nenhum formulário a envia.
 
-## Pendente para a etapa de interface
+## Integração no front-end (aguardando revisão)
 
-- **Gerar a chave por intenção:**
-  - **lançamento manual:** ao abrir o formulário;
-  - **importação:** ao confirmar a conferência;
-  - **renovação:** só depois de um sucesso ou de uma recusa definitiva.
-- **Guardar a chave enquanto o resultado for incerto:** em memória e no `sessionStorage` por família e pessoa, no padrão das baixas (`viewerKey`), para sobreviver a fechar, navegar e recarregar.
-- **Tratar as respostas:** `replayed: true` como sucesso, `409` como conflito e `503` como "tente mais tarde", sem oferecer descarte enquanto o resultado for incerto.
-- **Ao concluir:** converter os três testes `todo` (sem chave) em testes de interface que confirmem o envio da chave.
+Implementada em `app/lib/entry-idempotency.ts`, usada por `addExpense` (despesas simples e parceladas), por `addIncome` (`finance-dashboard.tsx`) e por `confirmImport` (`imports/import-workspace.tsx`). Visual e navegação continuam os mesmos.
 
-**Retenção:** as linhas são pequenas e não há limpeza automática nesta etapa. Uma limpeza indexada depois de 90 dias pode ser adicionada depois.
+- **Uma chave por intenção:** `despesa-…`, `receita-…` ou `importacao-…`, gerada no primeiro envio e reutilizada em cliques duplos, timeouts, respostas perdidas, erros 5xx, 503 e recusas de validação.
+- **Renovação:** a chave só muda depois de uma resposta que prova o resultado:
+  - `201` (criado);
+  - `200` com `replayed: true` (repetição reconhecida);
+  - `409` com `code: "idempotency_conflict"`.
+  Um 409 sem esse código (por exemplo, "categoria mudou durante a conferência") mantém a chave. Um envio anterior ainda em trânsito pode ser gravado, e só a mesma chave impede a duplicidade.
+- **Envios concorrentes:** os bloqueios que já existiam (`runMutation`, botão ocupado e `committing` na importação) impedem dois envios simultâneos; mesmo que aconteçam, usam a mesma chave.
+- **Respostas na tela:**
+  - **Repetição reconhecida:** mostra uma única confirmação ("O envio repetido foi reconhecido e nada foi duplicado"), sem inserir o lançamento duas vezes na tela.
+  - **Repetição de algo excluído depois:** informa que já tinha sido registrado e excluído, e nunca o mostra como ativo.
+  - **Conflito:** explica que o envio anterior já foi registrado com outros dados e mantém o formulário preenchido.
+  - **503:** "A proteção contra lançamentos duplicados ainda não está disponível neste ambiente. Nada foi gravado."
+  - **Resultado incerto:** mantém os dados e orienta salvar de novo; a mesma chave garante que nada será duplicado.
+- **Sem consulta de "não encontrado":** reenviar com a mesma chave é a própria verificação (o servidor devolve o original ou grava uma única vez). A ausência de uma resposta nunca é tratada como prova de que nada foi gravado.
+- **Isolamento e privacidade:** a chave pendente fica em memória e no `sessionStorage` da aba, por família e pessoa (`viewerKey` opaco), em `ff-entry-pending:<família>:<pessoa>:<operação>`. Só ficam guardados a chave, a operação, a data de criação e a marca de incerteza; valor, descrição, pessoa, data do lançamento e linhas importadas nunca são armazenados. Sem `viewerKey` válido, a chave fica só em memória. Outra pessoa na mesma aba nunca reutiliza a chave.
+- **Recarregamento:** o conteúdo não é guardado, por privacidade, então a requisição não pode ser repetida automaticamente. Depois de recarregar, aparece o aviso "Um lançamento enviado antes ficou sem confirmação…" e o próximo envio da mesma operação reutiliza a chave pendente:
+  - **mesmo conteúdo:** é reconhecido como repetição;
+  - **conteúdo diferente, com o original gravado:** recebe 409, com a explicação, e o próximo envio registra como novo;
+  - **original nunca gravado:** grava uma vez.
+- **Importação pendente:** ao abrir Importações, a pessoa vê um aviso discreto (`role="status"`) de que uma importação anterior ficou sem confirmação e de que deve selecionar de novo o arquivo original, com o mesmo mês. Nada é reenviado sozinho. Ao selecionar um arquivo, o cliente faz uma verificação **sem linhas** com a chave pendente (nunca importa):
+  - **mesmo arquivo, já registrado:** "o servidor reconheceu a importação original", com quantidade e total do lote gravado; nada importado de novo, pendência resolvida (se o lote foi excluído depois, avisa que foi excluído);
+  - **outro arquivo ou mês, com o original registrado:** conflito explicado; a pendência está resolvida e este arquivo pode seguir como nova importação, que recebe outra chave só na confirmação;
+  - **ainda sem confirmação:** a chave e a incerteza continuam, e a confirmação seguinte usa a mesma chave (grava uma única vez).
+  O arquivo, suas linhas, valores e dados pessoais nunca são guardados no navegador; só a chave pendente, como nas demais operações.
+
+**Limitações conhecidas:**
+- Não há limpeza automática das chaves no servidor.
+- O aviso de recuperação aparece uma vez por família e pessoa a cada carregamento.
+- Clientes antigos sem chave (por exemplo, uma aba aberta antes do deploy) continuam sem proteção até recarregar.
+
+**Testes:**
+- **Unitários:**
+  - `tests/entry-idempotency.test.mjs`;
+  - `tests/idempotency-gap-reproduction.test.mjs`, em que os três antigos `todo` agora são testes efetivos do fluxo da interface: resposta perdida, clique duplo e recarregamento, para importação, despesa e parcelas.
+- **Navegador,** em prévia descartável com a 0012: `outputs/finora-idempotency/validate-idempotency.mjs`, `validate-import-recovery.mjs` (recuperação de importação) e `validate-import-semantics.mjs` (seleção diferente com a mesma chave: 10 → 5 linhas, original em trânsito, nunca recebida, prévia com duplicadas, nova importação intencional), em celular e desktop, que ficam fora do git.
+- **Schema 11:** em prévia descartável sem a 0012, o formulário mostra a mensagem de proteção indisponível e não grava nada.
 
 ## Ordem segura de implantação
 
