@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { PrivacyEyeButton, usePrivateMoney } from "./mobile-value-privacy";
 import { CategoryIcon, categoryForMovement } from "./category-icon";
@@ -25,7 +25,20 @@ type Props = {
   onNavigate: (tab: string) => void;
   onEditExpense: (expense: Expense) => void;
   onEditIncome: (income: Income) => void;
+  /** Family and month of this summary; scopes the DOM ids so they never collide. */
+  idScope?: string;
 };
+
+/**
+ * Deterministic DOM ids for the ARIA relations of the summary. `useId` depends on the position of the
+ * component in the whole React tree; the framework root is not always composed identically on the server
+ * and during hydration, which produced different ids (an unpatched hydration mismatch). These ids depend
+ * only on the scope, so server and browser always agree.
+ */
+export function summaryDomIds(scope = "resumo") {
+  const safe = scope.replace(/[^0-9A-Za-z_-]+/g, "-").replace(/^-+|-+$/g, "") || "resumo";
+  return { recent: `finora-summary-${safe}-recentes`, categories: `finora-summary-${safe}-categorias` };
+}
 
 /** Presentation only: use the already loaded month; never fetch or mutate records. */
 export function recentMovements<T extends { id: number; occurredAt: string | null }>(rows: T[]): T[] {
@@ -75,12 +88,11 @@ export function SummaryBars({ rows }: { rows: TotalRow[] }) {
   </li>)}</ul>;
 }
 
-export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome }: Props) {
+export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome, idScope }: Props) {
   const {money}=usePrivateMoney();
   const [expanded, setExpanded] = useState<"expense" | "income" | null>(null);
   const [allCategories, setAllCategories] = useState(false);
-  const recentId = useId();
-  const categoryId = useId();
+  const { recent: recentId, categories: categoryId } = summaryDomIds(idScope);
   const activeExpanded = expanded === "income" && !allowIncome ? null : expanded;
   const balance = incomeTotal - expensesTotal;
   const expand = (type: "expense" | "income") => setExpanded(current => current === type ? null : type);
