@@ -117,7 +117,7 @@ export async function PATCH(request: Request) {
       if (imported && body.description != null && body.description !== "" && !importedDescription) return invalid("Descrição inválida.");
       if (imported && body.referenceMonth != null && !isValidMonthInput(body.referenceMonth)) return invalid("Mês de referência inválido.");
       if (!id || !currentExpense) return invalid("Gasto inválido.");
-      if (await settlementLinked(db, "expense", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      if (await settlementLinked(db, "expense", id, context.householdId)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       if (body.categoryId != null && body.categoryId !== "" && (!categoryId || !ownedCategory)) return invalid("Categoria inválida.");
       if (imported && body.paymentMethod != null && body.paymentMethod !== "" && !ownedPayment) return invalid("Pagamento inválido.");
       if (body.occurredAt != null && body.occurredAt !== "" && !isValidDateInput(body.occurredAt)) return invalid("Data inválida.");
@@ -148,7 +148,9 @@ export async function PATCH(request: Request) {
       const [ownedCategory] = categoryId ? await db.select({ id: categories.id, name: categories.name }).from(categories).where(and(eq(categories.id, categoryId), eq(categories.householdId, context.householdId), eq(categories.kind, "income"))).limit(1) : [];
       if (!household?.allowIncome) return Response.json({ error: "Entradas não estão habilitadas para esta família." }, { status: 403 });
       if (!id) return invalid("Entrada inválida.");
-      if (await settlementLinked(db, "income", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      // Ownership first: an id from another family must answer exactly like a missing one.
+      if (!await ownedIncome(db, id, context.householdId)) return Response.json({ error: "Entrada não encontrada." }, { status: 404 });
+      if (await settlementLinked(db, "income", id, context.householdId)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       if (!amountCents) return invalid("Informe um valor entre R$ 0,01 e R$ 999.999.999,99, com no máximo dois centavos.");
       if (!description) return invalid("A descrição deve ter entre 1 e 160 caracteres.");
       if (!ownedCategory) return invalid("Selecione uma categoria de entrada válida.");
@@ -200,7 +202,7 @@ export async function DELETE(request: Request) {
     if (type === "expense") {
       const [current] = await db.select({ amountCents: expenses.amountCents, importBatchId: expenses.importBatchId, installmentGroupId: expenses.installmentGroupId }).from(expenses).where(and(eq(expenses.id, id), eq(expenses.householdId, context.householdId))).limit(1);
       if (!current) return Response.json({ error: "Gasto não encontrado." }, { status: 404 });
-      if (await settlementLinked(db, "expense", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      if (await settlementLinked(db, "expense", id, context.householdId)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       const removeExpense = db.delete(expenses).where(and(expenseDeletionFilter(id, context.householdId, current.importBatchId ? null : current.installmentGroupId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements s WHERE s.expense_id=${expenses.id})`)).returning({ id: expenses.id,referenceMonth:expenses.referenceMonth,occurredAt:expenses.occurredAt });
       let deleted: { id: number;referenceMonth:string|null;occurredAt:string|null }[];
       if (current.importBatchId) {
@@ -211,7 +213,11 @@ export async function DELETE(request: Request) {
       return deleted.length ? Response.json({ ok: true, deletedIds: deleted.map(item => item.id),affectedMonths:affectedBudgetMonths(deleted) }) : Response.json({ error: "Gasto não encontrado." }, { status: 404 });
     }
     if (type === "income") {
-      if (await settlementLinked(db, "income", id)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
+      // Same rules as PATCH: income must be enabled, and ownership is checked before any linked-entry lookup.
+      const [household] = await db.select({ allowIncome: households.allowIncome }).from(households).where(eq(households.id, context.householdId)).limit(1);
+      if (!household?.allowIncome) return Response.json({ error: "Entradas não estão habilitadas para esta família." }, { status: 403 });
+      if (!await ownedIncome(db, id, context.householdId)) return Response.json({ error: "Entrada não encontrada." }, { status: 404 });
+      if (await settlementLinked(db, "income", id, context.householdId)) return Response.json({ error: SETTLED_ENTRY }, { status: 409 });
       const deleted = await db.delete(incomes).where(and(eq(incomes.id, id), eq(incomes.householdId, context.householdId), sql`NOT EXISTS (SELECT 1 FROM commitment_settlements s WHERE s.income_id=${incomes.id})`)).returning({ id: incomes.id });
       return deleted.length ? Response.json({ ok: true }) : Response.json({ error: "Entrada não encontrada." }, { status: 404 });
     }
@@ -246,8 +252,12 @@ function invalid(error: string) { return Response.json({ error }, { status: 400 
 // Entries created by a commitment settlement are read-only here: editing or deleting them would
 // desynchronize the paid/received balance. Corrections require a future auditable reversal.
 const SETTLED_ENTRY = "Este lançamento foi gerado pela baixa de uma conta a pagar ou receber e não pode ser alterado nem excluído por aqui.";
-async function settlementLinked(db: ReturnType<typeof getDb>, type: "expense" | "income", id: number) {
+// Always scoped to the caller's family, so it can never reveal another family's settlements.
+async function settlementLinked(db: ReturnType<typeof getDb>, type: "expense" | "income", id: number, householdId: number) {
   const column = type === "expense" ? commitmentSettlements.expenseId : commitmentSettlements.incomeId;
-  return (await db.select({ id: commitmentSettlements.id }).from(commitmentSettlements).where(eq(column, id)).limit(1)).length > 0;
+  return (await db.select({ id: commitmentSettlements.id }).from(commitmentSettlements).where(and(eq(column, id), eq(commitmentSettlements.householdId, householdId))).limit(1)).length > 0;
+}
+async function ownedIncome(db: ReturnType<typeof getDb>, id: number, householdId: number) {
+  return (await db.select({ id: incomes.id }).from(incomes).where(and(eq(incomes.id, id), eq(incomes.householdId, householdId))).limit(1)).length > 0;
 }
 function addMonths(date: string, offset: number) { const [year, month, day] = date.split("-").map(Number); const first = new Date(Date.UTC(year, month - 1 + offset, 1)); const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate(); return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`; }
