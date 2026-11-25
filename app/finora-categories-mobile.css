@@ -1,6 +1,8 @@
 .mobile-categories,.mobile-categories-loading { display: none; }
 
-@media screen and (max-width: 800px) {
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen {
+  @media (max-width: 800px) {
   .app-shell[data-categories-view] main { padding: 16px 24px calc(112px + env(safe-area-inset-bottom)); font-family: "Family Summary Inter", Inter, sans-serif; }
   .app-shell[data-categories-view] .app-sidebar { padding: 20px 24px 0; }
   .app-shell[data-categories-view] .brand { min-height: 28px; gap: 8px; }
@@ -11,6 +13,7 @@
   .app-shell[data-categories-view] .mobile-wallet-context { gap: 4px 12px; margin-bottom: 16px; font-size: 12px; line-height: 18px; }
   .app-shell[data-categories-view] .mobile-wallet-context span { color: var(--muted); font-size: 11px; }
   .app-shell[data-categories-view] main > .app-header,.app-shell[data-categories-view] .categories-desktop { display: none; }
+  }
   .mobile-categories { display: grid; gap: 24px; }
   .mobile-categories-header h1 { margin: 0; font-size: 27px; line-height: 33px; letter-spacing: -.025em; }
   .mobile-categories-header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
@@ -32,8 +35,10 @@
   .category-empty p { margin: 0; color: var(--muted); font-size: 13px; line-height: 19px; }
   .mobile-categories button,.category-editor-dialog button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
   .mobile-categories button:active,.category-editor-dialog button:active { opacity: .8; }
+  @media (max-width: 800px) {
   .app-shell > .modal-backdrop:has(> .category-editor-dialog) { align-items: flex-start; padding: 0; }
   .app-shell .edit-modal.category-editor-dialog { width: 100%; max-width: none; height: var(--category-dialog-height,100dvh); max-height: var(--category-dialog-height,100dvh); padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); border: 0; border-radius: 0; color: var(--ink); background: var(--canvas); box-shadow: none; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 80px; font-family: "Family Summary Inter", Inter, sans-serif; }
+  }
   .category-editor-dialog > .dialog-heading { align-items: flex-start; gap: 12px; margin-bottom: 24px; }
   .category-editor-dialog > .dialog-heading h2 { font-size: 27px; line-height: 33px; letter-spacing: -.025em; }
   .category-editor-dialog > .dialog-heading p { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 18px; }

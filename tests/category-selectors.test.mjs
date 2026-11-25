@@ -22,9 +22,13 @@ test('categorias antigas recebem os padrões e os ícones são decorativos',()=>
 test('opções especiais e chaves inválidas não inventam categoria',()=>{
  for(const value of ['', 'all','uncategorized','11x','-11','11.1','0','9007199254740993'])assert.equal(renderIcon(value),'');
 });
-test('desktop mantém select nativo, opções e atributos sem propriedades visuais',()=>{
+test('desktop: seletores comuns continuam nativos; seletor de categoria usa o catálogo de ícones sobre o select real',()=>{
  const props={label:'Categoria',value:'11',required:true,disabled:true,onChange(){},children:[createElement('option',{key:'',value:''},'Selecione'),createElement('option',{key:'11',value:'11'},'Mesmo nome')]};
- const baseline=renderToStaticMarkup(createElement(compiled.exports.FinancialSelect,props));const decorated=renderToStaticMarkup(createElement(compiled.exports.FinancialSelect,{...props,categoryOptions:{categories,kind:'expense'}}));assert.equal(decorated,baseline);assert.match(decorated,/<select required="" disabled=""/);assert.doesNotMatch(decorated,/<svg|categoryOptions|categoryoptions|data-icon-key/);
+ const baseline=renderToStaticMarkup(createElement(compiled.exports.FinancialSelect,props));assert.match(baseline,/^<select required="" disabled=""/);assert.doesNotMatch(baseline,/<svg|data-icon-key|financial-select-trigger/);
+ const decorated=renderToStaticMarkup(createElement(compiled.exports.FinancialSelect,{...props,categoryOptions:{categories,kind:'expense'}}));
+ // The real select keeps value, validation and form submission; the trigger only presents it with the icon catalog.
+ assert.match(decorated,/<select required="" disabled="" class="financial-native-select" tabindex="-1" aria-hidden="true"/);assert.match(decorated,/<option value="11" selected="">Mesmo nome<\/option>/);
+ assert.match(decorated,/class="financial-select-trigger"[^>]*disabled=""[^>]*aria-label="Categoria: Mesmo nome"[^>]*aria-haspopup="dialog"/);assert.match(decorated,/data-icon-key="home"/);assert.doesNotMatch(decorated,/categoryOptions|categoryoptions/);
 });
 test('seletor de filtro preserva rádios e distingue categorias por ID, incluindo tipos diferentes',()=>{
  const html=renderToStaticMarkup(createElement(compiled.exports.FilterChoices,{title:'Categoria',value:'13',onChange(){},options:[{value:'all',label:'Todas'},{value:'11',label:'Mesmo nome · Despesa',category:categories[0]},{value:'13',label:'Mesmo nome · Receita',category:categories[2]},{value:'99',label:'Metadado incompatível',category:categories[0]}]}));

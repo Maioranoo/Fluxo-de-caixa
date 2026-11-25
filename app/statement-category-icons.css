@@ -5,7 +5,7 @@
 .desktop-category-cell > .statement-category-icon svg { width: 18px; height: 18px; }
 .income-arrow > .statement-category-icon { border-radius: inherit; }
 .income-arrow > .statement-category-icon svg { width: 20px; height: 20px; }
-@media screen and (max-width: 800px) {
+@media screen { /* same category icons on mobile and desktop */
   .finora-mobile-statement .finora-expense-card .finora-category-symbol { background: transparent; }
   .finora-category-symbol > .statement-category-icon { border-radius: inherit; }
   .finora-category-symbol > .statement-category-icon svg { transform: none; }

@@ -1,0 +1,128 @@
+/*
+ * Desktop alignment with the approved mobile/FINORA language.
+ * The desktop reuses the same components as mobile (Resumo, Extrato, Categorias, category selectors); this file only
+ * adapts their layout to notebook widths. Rules outside the min-width block are shared by both layouts.
+ */
+
+/* Shared: identified summary categories open the filtered Extrato (overlay keeps the approved bar layout). */
+.finora-summary-bars li[data-action] { position: relative; }
+.finora-summary-bar-action { position: absolute; inset: -6px -8px; z-index: 1; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.finora-summary-bar-action:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* Shared: overdue bills are signalled by the text colour only (no large coloured surfaces). */
+.commitment-shortcut[data-alert] small { color: var(--red); }
+
+@media screen and (min-width: 801px) {
+  /* Same bundled Inter as mobile, on every desktop page (the sidebar keeps its font so labels stay on one line). */
+  .app-shell main { font-family: "Family Summary Inter", Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+  .finora-summary-bar-action:hover { background: rgba(23, 106, 82, .06); }
+
+  /* ---------- Resumo: mobile summary on a 12-column notebook grid ---------- */
+  .app-shell[data-summary-view] .summary-desktop { display: none; }
+  .finora-mobile-summary { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+  .finora-mobile-summary > * { grid-column: 1 / -1; }
+  .finora-balance-card { grid-column: 1 / span 6; min-height: 176px; padding: 28px 32px; border-radius: 22px; }
+  .finora-balance-card > strong { font-size: 40px; }
+  .finora-balance-card > strong.compact { font-size: 32px; }
+  .finora-summary-pair { grid-column: 7 / span 6; gap: 20px; }
+  .finora-summary-pair[data-stacked] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finora-indicator { min-height: 176px; padding: 24px 26px; border-radius: 22px; }
+  .finora-indicator > strong { font-size: 28px; }
+  /* Families without incomes: the balance card shares the first row with the bills shortcut. */
+  .finora-mobile-summary:not(:has(.finora-summary-pair)) .finora-balance-card { grid-column: 1 / span 8; }
+  .finora-mobile-summary:not(:has(.finora-summary-pair)) .commitment-shortcut { grid-column: 9 / span 4; grid-row: 1; height: 100%; }
+  .finora-recents ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .finora-summary-shortcut { min-height: 80px; padding: 16px 22px; border-radius: 22px; }
+  .finora-summary-shortcut:hover, .finora-movement:hover { background: var(--surface); }
+  .finora-category-section,
+  .finora-secondary-section { margin: 0; padding: 24px 26px; border-radius: 22px; background: var(--paper); }
+  .finora-category-section { grid-column: 1 / span 7; grid-row: span 2; }
+  .finora-secondary-section { grid-column: 8 / span 5; }
+  .finora-section-heading { margin: 0 0 20px; }
+  .finora-secondary-section > h2 { margin-bottom: 16px; }
+  .finora-card-totals,
+  .finora-payment-bars { padding: 0; border-radius: 0; background: transparent; }
+  .finora-card-totals > div:first-child { padding-top: 0; }
+  .finora-summary-bars { gap: 18px; }
+  .finora-summary-bars li > div:first-child { font-size: 13px; }
+  .finora-summary-loading { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .finora-summary-loading > * { grid-column: 1 / -1; }
+  .finora-loading-balance { grid-column: 1 / span 6; }
+  .finora-loading-pair { grid-column: 7 / span 6; }
+
+  /* ---------- Extrato: one unified statement (Gastos and Entradas are no longer separate pages) ---------- */
+  .app-shell[data-expenses-view] .expenses-desktop,
+  .app-shell[data-expenses-view] .income-desktop { display: none; }
+  .app-shell[data-expenses-view] .app-header .month-trigger { display: none; } /* period lives in the statement */
+  .finora-mobile-statement { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 16px; align-items: center; }
+  .finora-mobile-statement > *,
+  .finora-mobile-statement .statement-list-surface > * { grid-column: 1 / -1; }
+  .finora-mobile-statement .finora-expense-search { grid-column: 1; }
+  .finora-mobile-statement .finora-expense-chips { grid-column: 2; justify-content: flex-end; margin: 0; }
+  .finora-expense-period { margin-top: 4px; }
+  .finora-expense-period h2 { font-size: 20px; line-height: 26px; }
+  .finora-expense-list { gap: 8px; }
+  .finora-expense-select { min-height: 74px; padding: 14px 20px; gap: 16px; cursor: pointer; }
+  .finora-expense-select:hover { background: var(--surface); }
+  .finora-expense-copy > strong { font-size: 15px; line-height: 20px; -webkit-line-clamp: 1; }
+  .finora-expense-value,
+  .finora-expense-card[data-wide-value] .finora-expense-value { align-self: center; max-width: none; margin: 0; padding: 0 52px 0 0; font-size: 15px; white-space: nowrap; }
+  .finora-expense-card[data-wide-value] .finora-expense-select { display: flex; }
+  .finora-expense-delete { top: 50%; bottom: auto; right: 12px; transform: translateY(-50%); }
+  .finora-expense-delete:hover { background: var(--red-soft); }
+  .statement-month-group { margin-top: 20px; }
+  .statement-load-more { padding: 20px 0 4px; }
+  .finora-expenses-empty { padding: 48px 12px; border-radius: 22px; background: var(--paper); }
+  .finora-expenses-loading > .finora-expense-placeholder { min-height: 74px; }
+  /* Filters: a centred dialog instead of the mobile bottom sheet. */
+  .app-shell .finora-expense-filter-dialog { width: min(560px, 100%); background: var(--canvas); }
+  .finora-expense-filter-group label > span { cursor: pointer; }
+  /* Transaction details: same content as mobile, readable width. */
+  .app-shell .mobile-movement-detail { width: min(760px, 100%); }
+  .app-shell .movement-detail-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-statement-return { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 4px; border: 0; color: var(--green); background: transparent; font-size: 14px; font-weight: 700; line-height: 20px; cursor: pointer; }
+
+  /* ---------- Categorias: the mobile list and editor (modal), in columns ---------- */
+  .app-shell[data-categories-view] .categories-desktop,
+  .mobile-categories-header { display: none; }
+  .mobile-categories { gap: 20px; }
+  .mobile-category-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .mobile-category-list > li > button { cursor: pointer; }
+  .mobile-category-list > li > button:hover { background: var(--surface); }
+  .app-shell[data-categories-view] .category-new { justify-self: start; width: auto; padding: 12px 24px; }
+  .app-shell .edit-modal.category-editor-dialog { width: min(640px, 100%); background: var(--canvas); }
+  .category-editor-dialog > .dialog-heading h2 { font-size: 24px; line-height: 30px; }
+  .category-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .category-editor-actions .primary,
+  .category-editor-actions .secondary,
+  .category-editor-actions .danger-button { width: auto; min-width: 160px; cursor: pointer; }
+  .category-editor-actions .category-delete-action { margin-left: auto; cursor: pointer; }
+  .category-choice-grid { grid-template-columns: repeat(auto-fill, 48px); }
+
+  /* ---------- Category selectors with the icon catalog (forms) ---------- */
+  .financial-select-field { position: relative; min-width: 0; }
+  .financial-select-field > .financial-native-select { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); opacity: 0; pointer-events: none; }
+  .financial-select-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+  .financial-select-trigger > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .financial-select-trigger > svg { flex-shrink: 0; color: var(--muted); }
+  .financial-select-trigger:focus-visible { border-color: var(--green); outline: 3px solid #176a5226; }
+  .financial-select-trigger.has-error { border-color: var(--red); }
+  .financial-selection-backdrop { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17,44,37,.45); }
+  .financial-selection-sheet { width: min(460px, 100%); max-height: min(600px, calc(100vh - 48px)); padding: 24px; border-radius: 20px; color: var(--ink); background: var(--canvas); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow); }
+  .financial-selection-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .financial-selection-sheet h2 { margin: 0; font-size: 18px; line-height: 24px; letter-spacing: -.02em; }
+  .financial-selection-sheet > header button { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; color: var(--muted); background: transparent; cursor: pointer; }
+  .financial-selection-sheet [role="listbox"] { display: grid; gap: 6px; }
+  .financial-selection-sheet [role="option"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 10px 14px; border: 0; border-radius: 12px; color: var(--ink); background: var(--paper); font-family: inherit; font-size: 14px; line-height: 20px; text-align: left; cursor: pointer; }
+  .financial-selection-sheet [role="option"]:hover { background: var(--surface); }
+  .financial-selection-sheet [role="option"]:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .financial-selection-sheet [role="option"] > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .financial-selection-sheet [aria-selected="true"] { font-weight: 700; }
+  .financial-selection-sheet [aria-selected="true"] svg { color: var(--green); }
+
+  /* ---------- Relatório: neutral balance row instead of a large green/red block (print keeps its own style) ---------- */
+  .report-balance,
+  .report-balance.negative { color: var(--ink); background: var(--soft); }
+  .report-balance strong { color: var(--green); }
+  .report-balance.negative strong { color: var(--red); }
+  .report-balance small, .report-balance span { color: var(--muted); }
+}

@@ -1,4 +1,5 @@
-@media screen and (max-width: 800px) {
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen {
   .app-shell[data-expenses-view] .income-desktop { display: none; }
   .finora-income-card .finora-expense-symbol { color: var(--green); background: var(--green-soft); }
   .finora-income-card .finora-expense-value { color: var(--green); }

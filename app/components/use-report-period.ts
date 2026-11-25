@@ -4,12 +4,13 @@ import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {useMobileHistory} from "./mobile-history";
 import type {ReportMonthCount} from "../lib/report-period";
 
-const subscribe=(notify:()=>void)=>{const media=window.matchMedia("(max-width: 800px)");media.addEventListener("change",notify);return()=>media.removeEventListener("change",notify);};
+// The duration is saved in the shared browser history on every screen (true only in the browser, after hydration).
+const subscribe=()=>()=>{};
 
-/** Mirror only the duration across breakpoints; saved mobile history takes precedence. */
+/** Mirror only the duration; the saved history entry (mobile and desktop) takes precedence. */
 export function useReportPeriod():[ReportMonthCount,(months:ReportMonthCount)=>void] {
   const history=useMobileHistory(),family=useRef("");
-  const mobile=useSyncExternalStore(subscribe,()=>window.matchMedia("(max-width: 800px)").matches,()=>false);
+  const mobile=useSyncExternalStore(subscribe,()=>true,()=>false);
   const [state]=useState(()=>{
     let value:ReportMonthCount=1;const listeners=new Set<()=>void>();
     return {snapshot:()=>value,subscribe:(notify:()=>void)=>{listeners.add(notify);return()=>{listeners.delete(notify);};},set:(next:ReportMonthCount)=>{if(next!==value){value=next;listeners.forEach(notify=>notify());}}};

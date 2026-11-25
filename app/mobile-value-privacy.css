@@ -1,4 +1,5 @@
-@media screen and (max-width: 800px) {
+/* Privacy toggle on the balance card: same control on mobile and desktop. */
+@media screen {
   .finora-balance-card { position: relative; }
   .finora-balance-card > h2 { padding-right: 36px; }
   .finora-balance-card .financial-privacy-toggle { position: absolute; top: 8px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 12px; background: transparent; color: var(--paper); touch-action: manipulation; }

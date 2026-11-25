@@ -1,4 +1,5 @@
-@media screen and (max-width:800px) {
+/* Category icons in selectors and filters: mobile and desktop. */
+@media screen {
   .financial-select-trigger > .category-badge,
   .financial-selection-sheet [role="option"] > .category-badge {
     display:inline-flex;

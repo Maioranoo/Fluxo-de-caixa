@@ -27,6 +27,8 @@ type Props = {
   onEditExpense: (record: Expense) => void; onDeleteExpense: (id: number) => void;
   onEditIncome: (record: Income) => void; onDeleteIncome: (id: number) => void; deletingIncome?: boolean;
   initialCategory?: string; onReturnToReport?: () => void; householdId?:string;
+  /** Desktop has no history store: the opening context (period of a report, category kind) seeds local state. */
+  initialPeriod?: StatementPeriod; initialCategoryType?: "expense"|"income"|null; returnLabel?: string;
   historical?:{client:StatementClient;month:string;revision:unknown;navigation:number;onReadiness:(ready:boolean,revision:unknown)=>void};
 };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
@@ -61,12 +63,12 @@ function IncomeCard({income,category,onView,onDelete,busy}: {income: Income; cat
   </li>;
 }
 
-export function MobileStatement({expenses,incomes,allowIncome,type:requestedType,monthLabel,categories,payments,paymentName,onTypeChange,onOpenMonth,onImport,onNewExpense,onEditExpense,onDeleteExpense,onEditIncome,onDeleteIncome,deletingIncome,initialCategory,onReturnToReport,householdId,historical}: Props) {
+export function MobileStatement({expenses,incomes,allowIncome,type:requestedType,monthLabel,categories,payments,paymentName,onTypeChange,onOpenMonth,onImport,onNewExpense,onEditExpense,onDeleteExpense,onEditIncome,onDeleteIncome,deletingIncome,initialCategory,onReturnToReport,householdId,historical,initialPeriod,initialCategoryType,returnLabel="Relatório"}: Props) {
   const {money}=usePrivateMoney();
   const type = allowIncome ? requestedType : "expense";
   const categoryById = useMemo(()=>new Map(categories.filter(category=>allowIncome||category.kind==="expense").map(category=>[category.id,category])),[categories,allowIncome]);
   const history=useMobileHistory();
-  const [context,setContext]=useMobileViewState<StatementContext>("statement",initialStatementContext(initialCategory));
+  const [context,setContext]=useMobileViewState<StatementContext>("statement",initialStatementContext(initialCategory,initialPeriod,initialCategoryType));
   const {query,category,payment,page,selection}=context;
   const setQuery=(query:string)=>setContext(current=>({...current,query}));
   const setCategory=(category:string)=>setContext(current=>({...current,category,categoryType:categories.find(item=>String(item.id)===category)?.kind??null}));
@@ -107,7 +109,7 @@ export function MobileStatement({expenses,incomes,allowIncome,type:requestedType
     if(history?.active)history.pushView("statement",{...context,selection:next});else setSelection(next);
   };
   useEffect(()=>{
-    if(initialCategory!==undefined&&window.matchMedia("(max-width: 800px)").matches)statementRef.current?.focus({preventScroll:true});
+    if(initialCategory!==undefined)statementRef.current?.focus({preventScroll:true});
   },[initialCategory]);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 800px)");
@@ -131,7 +133,7 @@ export function MobileStatement({expenses,incomes,allowIncome,type:requestedType
 
   return <section ref={statementRef} tabIndex={-1} className="finora-mobile-expenses finora-mobile-statement" aria-label="Extrato da família">
     <div className="statement-list-surface" hidden={Boolean(selection)}>
-    {onReturnToReport&&<button type="button" className="report-statement-return" onClick={onReturnToReport}><span aria-hidden="true">‹</span> Voltar ao Relatório</button>}
+    {onReturnToReport&&<button type="button" className="report-statement-return" onClick={onReturnToReport}><span aria-hidden="true">‹</span> Voltar ao {returnLabel}</button>}
     <div className="finora-expense-search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar movimentação por descrição ou categoria" placeholder="Buscar por descrição ou categoria" value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}} autoComplete="off" spellCheck={false}/>{query && <button type="button" aria-label="Limpar busca" onClick={()=>{setQuery("");setPage(1);}}><Icon name="close" size={18}/></button>}</div>
     <div className="finora-expense-chips">{allowIncome ? ([['all','Todas'],['expense','Despesas'],['income','Receitas']] as const).map(([value,label])=><button key={value} type="button" className={type===value?"active":undefined} aria-pressed={type===value} onClick={()=>changeType(value)}>{label}</button>) : <span className="statement-expense-only">Despesas</span>}<button type="button" className={filterCount?"active":undefined} onClick={()=>{setDraftCategory(category);setDraftPayment(payment);setFiltersOpen(true);}} aria-haspopup="dialog"><Icon name="filter" size={15}/>{filterCount?`Filtros (${filterCount})`:"Filtros"}</button></div>
     <div className="statement-tools"><button type="button" onClick={onImport}><Icon name="report" size={15}/>Importar arquivo</button>{constrained && <button type="button" onClick={reset}>Limpar busca e filtros<Icon name="close" size={14}/></button>}</div>

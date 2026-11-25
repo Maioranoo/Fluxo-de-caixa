@@ -8,18 +8,18 @@ type PrivacyState={hidden:boolean;toggle:()=>void};
 export const MobilePrivacyContext=createContext<PrivacyState>({hidden:false,toggle:()=>{}});
 
 function subscribeDisplay(notify:()=>void) {
-  const mobile=window.matchMedia("(max-width: 800px)"),print=window.matchMedia("print");
-  mobile.addEventListener("change",notify);print.addEventListener("change",notify);
-  return ()=>{mobile.removeEventListener("change",notify);print.removeEventListener("change",notify);};
+  const print=window.matchMedia("print");
+  print.addEventListener("change",notify);
+  return ()=>print.removeEventListener("change",notify);
 }
-const mobileScreen=()=>window.matchMedia("(max-width: 800px)").matches&&!window.matchMedia("print").matches;
+const screenDisplay=()=>!window.matchMedia("print").matches;
 
-/** Session memory only. Desktop and print never inherit the mobile masking policy. */
+/** Session memory only. Applies on every screen (mobile and desktop share the eye toggle); print always shows real values. */
 export function MobilePrivacyProvider({children}:{children:ReactNode}) {
   const [concealed,setConcealed]=useState(false);
-  const mobile=useSyncExternalStore(subscribeDisplay,mobileScreen,()=>false);
+  const screen=useSyncExternalStore(subscribeDisplay,screenDisplay,()=>false);
   const toggle=useCallback(()=>setConcealed(current=>!current),[]);
-  const value=useMemo(()=>({hidden:mobile&&concealed,toggle}),[mobile,concealed,toggle]);
+  const value=useMemo(()=>({hidden:screen&&concealed,toggle}),[screen,concealed,toggle]);
   return <MobilePrivacyContext.Provider value={value}>{children}</MobilePrivacyContext.Provider>;
 }
 

@@ -24,8 +24,8 @@ test('resposta de família ou mês incompatível é rejeitada antes de renderiza
  assert.equal(isBudgetResponse({month:'2026-11',budgets:[budget]},'1','2026-10'),false);
  assert.equal(isBudgetResponse({month:'2026-11',budgets:[{...budget,consumedCents:1.5}]},'1','2026-11'),false);
 });
-test('Metas pertence a Mais e não adiciona uma quinta aba inferior',()=>{
- assert.equal(mobileActiveDestination('metas'),'mais');assert.deepEqual(mobileNavigationItems.map(i=>i.id),['resumo','gastos','lancar','mais']);
- assert.match(readFileSync('app/components/mobile-more-menu.tsx','utf8'),/title="Metas e Limites"/);
+test('Metas é a quarta aba inferior e não se repete no menu Mais',()=>{
+ assert.equal(mobileActiveDestination('metas'),'metas');assert.deepEqual(mobileNavigationItems.map(i=>i.id),['resumo','gastos','lancar','metas','mais']);
+ assert.doesNotMatch(readFileSync('app/components/mobile-more-menu.tsx','utf8'),/title="Metas e Limites"/);
  assert.match(readFileSync('app/components/finance-dashboard.tsx','utf8'),/key=\{`\$\{selectedHousehold\}:\$\{month\}`\} householdId=\{selectedHousehold\}/);
 });

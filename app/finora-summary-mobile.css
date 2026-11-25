@@ -18,7 +18,9 @@
 .finora-summary-header,
 .finora-summary-loading { display: none; }
 
-@media screen and (max-width: 800px) {
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen {
+  @media (max-width: 800px) {
   .app-shell[data-summary-view] main {
     padding: 16px 24px calc(112px + env(safe-area-inset-bottom));
     font-family: "Family Summary Inter", Inter, sans-serif;
@@ -39,6 +41,7 @@
   .app-shell .finora-summary-header h1 > span { display: block; }
   .finora-summary-header > button { display: flex; align-items: center; gap: 5px; min-height: 44px; max-width: 100%; margin: 0 0 -10px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; text-align: left; font-size: 13px; line-height: 18px; }
   .finora-summary-header > button span { min-width: 0; }
+  }
   .finora-chevron { flex: 0 0 auto; }
   .finora-chevron.down { transform: rotate(90deg); }
   .finora-chevron.up { transform: rotate(-90deg); }
@@ -104,6 +107,9 @@
   .finora-summary-track { height: 10px; overflow: hidden; border-radius: 5px; background: var(--line); }
   .finora-summary-track i { display: block; height: 100%; border-radius: inherit; background: var(--green); }
   .finora-summary-track i.secondary { background: var(--green); opacity: .55; }
+  /* The fill reuses the class name "secondary", which the global button rule (.primary,.secondary) sizes as a 44-46px
+     bordered pill; inside the 10px track it was clipped into a cut-off half pill. Keep only the bar geometry. */
+  .finora-summary-track i.secondary { display: block; min-height: 0; padding: 0; border: 0; border-radius: inherit; transform: none; transition: none; }
   .finora-all-categories { margin-top: 8px; }
   .finora-secondary-section { margin-top: 8px; }
   .finora-secondary-section > h2 { margin-bottom: 16px; }

@@ -1,4 +1,5 @@
-@media screen and (max-width:800px){
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen{
   .statement-month-group{margin:24px 0 0;min-width:0}
   .statement-month-group h3{margin:0 0 12px;font-size:18px;line-height:25px;text-transform:capitalize;overflow-wrap:anywhere}
   .statement-load-more{display:grid;gap:12px;justify-items:center;padding:18px 0;color:var(--muted);font-size:13px}

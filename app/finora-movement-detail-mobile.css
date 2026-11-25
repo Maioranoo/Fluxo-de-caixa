@@ -1,7 +1,8 @@
 .statement-list-surface { display:contents; }
 .mobile-movement-detail { display:none; }
 
-@media screen and (max-width:800px) {
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen {
   .statement-list-surface[hidden] { display:none; }
   .app-shell[data-expenses-view] main:has(.mobile-movement-detail) > .finora-expenses-header { display:none; }
   .app-shell .mobile-movement-detail { display:grid; gap:16px; min-width:0; font-family:"Family Summary Inter",Inter,sans-serif; }

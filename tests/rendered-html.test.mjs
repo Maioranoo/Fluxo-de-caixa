@@ -281,7 +281,7 @@ test("rodapé mobile usa navegação compartilhada e mantém acesso às ações 
   assert.match(page, />Nova entrada<\/button>/);
   assert.match(page, /title="Mais opções"/);
   assert.match(page, /<MobileMoreOptions allowIncome=/);
-  assert.match(css, /\.mobile-bottom-nav\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*(?:minmax\(0,\s*1fr\)|1fr)\)/);
+  assert.match(css, /\.mobile-bottom-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*(?:minmax\(0,\s*1fr\)|1fr)\)/);
 });
 
 test("entradas separa consulta do formulário de novo lançamento", async () => {
@@ -294,5 +294,7 @@ test("entradas separa consulta do formulário de novo lançamento", async () => 
   assert.match(incomeHistory, /Entradas do mês/);
   assert.match(incomeHistory, /IncomeTable/);
   assert.match(page, /onClick=\{\(\)=>openTab\("nova-entrada"\)\}>Nova entrada/);
-  assert.match(page, /tab === "novo" \|\| tab === "nova-entrada" \? "lancar"/);
+  // Desktop sidebar: one Extrato (Entradas belongs to it) and the new-entry forms highlight Lançar.
+  assert.match(page, /const sidebarActiveTab = desktopActiveDestination\(tab, incomeAvailable\)/);
+  assert.match(page, /const navigationItems: NavigationItem\[\] = desktopNavigationItems\(incomeAvailable\)/);
 });

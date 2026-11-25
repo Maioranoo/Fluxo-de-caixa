@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useId,useRef,useState,useSyncExternalStore} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {CATEGORY_COLORS,CATEGORY_ICONS,resolveCategoryAppearance,type CategoryAppearance} from "../lib/category-appearance";
 import {MAX_CATEGORY_LENGTH,normalizeCategoryName,normalizePaymentName} from "../lib/validation";
@@ -13,8 +13,6 @@ import {FeedbackForm} from "./mobile-feedback";
 export type CatalogDraft = ({type:"category";kind:CategoryKind;iconKey:CategoryAppearance["iconKey"];colorKey:CategoryAppearance["colorKey"]}|{type:"payment";isCard:boolean}) & {id?:number;name:string};
 export type CatalogWrite = (entry:CatalogDraft,method:"POST"|"PATCH"|"DELETE")=>Promise<string|null>;
 type Props={categories:Category[];payments:Payment[];allowIncome:boolean;onWrite:CatalogWrite};
-const subscribe=(notify:()=>void)=>{const media=window.matchMedia("(max-width: 800px)");media.addEventListener("change",notify);return()=>media.removeEventListener("change",notify);};
-const mobile=()=>window.matchMedia("(max-width: 800px)").matches;
 function CatalogChevron(){return <svg className="category-row-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>;}
 
 export function CategoryAppearancePicker({appearance,onChange}:{appearance:CategoryAppearance;onChange:(value:CategoryAppearance)=>void}) {
@@ -67,12 +65,12 @@ export function CatalogEditor({entry,allowIncome,onClose,onWrite}:{entry:Catalog
 }
 
 export function MobileCategories({categories,payments,allowIncome,onWrite}:Props) {
-  const isMobile=useSyncExternalStore(subscribe,mobile,()=>false),root=useRef<HTMLElement>(null);
+  // Same screen and editor on mobile and desktop (the desktop layout comes from finora-desktop.css).
+  const root=useRef<HTMLElement>(null);
   const [group,setGroup]=useState<CategoryKind|"all"|"payment">("expense");
   const [editor,setEditor]=useState<{entry:CatalogDraft;host:HTMLElement}|null>(null);
   const active=!allowIncome&&group!=="payment"?"expense":group;
   const open=(entry:CatalogDraft)=>{const host=root.current?.closest<HTMLElement>(".app-shell");if(host)setEditor({entry,host});};
-  if(!isMobile)return null;
   const visible=categories.filter(c=>(allowIncome||c.kind==="expense")&&(active==="all"||c.kind===active));
   const choices=allowIncome?[["expense","Despesas"],["income","Receitas"],["all","Todas"],["payment","Métodos"]] as const:[["expense","Despesas"],["payment","Métodos"]] as const;
   const create=()=>open(active==="payment"?{type:"payment",name:"",isCard:false}:{type:"category",name:"",kind:active==="income"?"income":"expense",iconKey:null,colorKey:null});

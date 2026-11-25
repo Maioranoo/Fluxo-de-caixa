@@ -19,8 +19,8 @@ const base={id:7,householdId:1,kind:'payable',description:'Aluguel de novembro',
 const summary={total:3,openCount:2,openRemainingCents:110000,overdueCount:1,overdueRemainingCents:110000,partialCount:1,pendingCount:1,settledCount:1,canceledCount:0};
 const render=(element,hidden=false)=>renderToStaticMarkup(createElement(privacy.exports.MobilePrivacyContext.Provider,{value:{hidden,toggle(){}}},element));
 
-test('navegação: Contas fica no menu Mais e as quatro abas inferiores não mudam',()=>{
- assert.deepEqual(mobileNavigationItems.map(i=>i.label),['Resumo','Extrato','Lançar','Mais']);assert.equal(mobileActiveDestination('contas'),'mais');
+test('navegação: Contas fica no menu Mais e o rodapé tem exatamente cinco destinos',()=>{
+ assert.deepEqual(mobileNavigationItems.map(i=>i.label),['Resumo','Extrato','Lançar','Metas','Mais']);assert.equal(mobileActiveDestination('contas'),'mais');
 });
 
 test('linha segue o FINORA: selo de data, descrição, valor pendente em linha própria, situação e texto para leitor de tela',()=>{

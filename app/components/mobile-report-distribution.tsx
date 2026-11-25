@@ -62,7 +62,7 @@ export function MobileReportDistribution({slices,total,selected,onSelect,onOpenC
         </button><ul ref={listRef} id={listId} className="report-others-list" aria-label="Categorias agrupadas em Outras" hidden={!expanded}>{other.children.map(slice=><CategoryRow key={slice.key} slice={slice} selected={selected} onChoose={choose} selectionOnly={selectionOnly}/>)}</ul></li>}
       </ul>
       <p id={roundingId} className="report-rounding-note">Percentuais arredondados para somar 100%. Os valores originais são preservados.</p>
-      <p className="report-selection-hint" role="status" aria-live="polite">{active?`${active.name}: ${money(active.total)} · ${roundedReportPercent(active.percentUnits)} das despesas`:selectionOnly?"Selecione uma categoria para destacar sua participação no período.":"Toque numa categoria para ver seus lançamentos no Extrato."}</p>
+      <p className="report-selection-hint" role="status" aria-live="polite">{active?`${active.name}: ${money(active.total)} · ${roundedReportPercent(active.percentUnits)} das despesas`:selectionOnly?"Selecione uma categoria para destacar sua participação no período.":"Selecione uma categoria para ver seus lançamentos no Extrato."}</p>
     </>:<div className="report-mobile-empty" role="status"><Icon name="categories" size={28}/><strong>Nenhuma despesa neste período</strong><p>A distribuição aparecerá quando houver despesas no período selecionado.</p></div>}
   </div></section>;
 }

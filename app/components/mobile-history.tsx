@@ -3,9 +3,10 @@
 import {createContext,useContext,useEffect,useId,useRef,useState,useSyncExternalStore,type Dispatch,type ReactNode,type SetStateAction} from "react";
 import {MobileHistoryStore,type HistoryBrowser,type MobileRoute,type NavigationGuard} from "../lib/mobile-history";
 
-const subscribeMobile=(notify:()=>void)=>{const media=window.matchMedia("(max-width: 800px)");media.addEventListener("change",notify);return()=>media.removeEventListener("change",notify);};
-const mobileSnapshot=()=>window.matchMedia("(max-width: 800px)").matches;
-const useMobile=()=>useSyncExternalStore(subscribeMobile,mobileSnapshot,()=>false);
+// Browser history (Voltar/Avançar) is shared by mobile and desktop: one store, same routes and views.
+// False on the server and during hydration (no history there), true in every browser afterwards.
+const subscribeNever=()=>()=>{};
+const useMobile=()=>useSyncExternalStore(subscribeNever,()=>true,()=>false);
 const HistoryContext=createContext<MobileHistoryStore|null>(null);
 
 function browserAdapter():HistoryBrowser {
@@ -26,7 +27,7 @@ function browserAdapter():HistoryBrowser {
     restore:(position,route)=>{
       const version=++restoration;
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
-        if(version!==restoration||!mobileSnapshot())return;
+        if(version!==restoration)return;
         const dialog=[...document.querySelectorAll<HTMLElement>('[role="dialog"]')].some(node=>node.getClientRects().length>0);
         if(!dialog&&!route.edit&&!route.deletion&&!route.menu&&!route.monthPicker){
           const saved=position.focus?document.querySelector<HTMLElement>(position.focus):null;
@@ -46,7 +47,7 @@ export function MobileHistoryProvider({children}:{children:ReactNode}) {
 }
 export function useMobileHistory(){return useContext(HistoryContext);}
 
-/** Registers only while mobile. The dashboard still owns authorized data and mutations. */
+/** Registers in the browser (mobile and desktop). The dashboard still owns authorized data and mutations. */
 export function useMobileHistoryBridge(route:MobileRoute,restore:(route:MobileRoute)=>void,ready:boolean,confirm:()=>Promise<boolean>) {
   const store=useMobileHistory(),mobile=useMobile();
   useEffect(()=>{
@@ -76,7 +77,7 @@ export function useMobileBackDismiss(close:()=>void,enabled=true){
   useEffect(()=>{if(store&&mobile&&enabled)return store.dismissOnBack(id,()=>current.current());},[store,mobile,enabled,id]);
 }
 
-/** Local fallback keeps standalone renders and the desktop behavior intact. */
+/** Local fallback keeps standalone (server/test) renders working without a history store. */
 export function useMobileViewState<T>(name:string,initial:T):[T,Dispatch<SetStateAction<T>>] {
   const store=useMobileHistory(),mobile=useMobile();
   const [local,setLocal]=useState(initial);

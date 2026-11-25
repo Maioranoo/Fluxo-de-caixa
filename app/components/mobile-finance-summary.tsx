@@ -27,6 +27,10 @@ type Props = {
   onEditIncome: (income: Income) => void;
   /** Family and month of this summary; scopes the DOM ids so they never collide. */
   idScope?: string;
+  /** Shortcut card between the indicators and the categories (Contas a pagar e receber). */
+  shortcut?: React.ReactNode;
+  /** Opens the Extrato filtered by an identified category of this month (id null = Sem categoria). */
+  onOpenCategory?: (categoryId: number | null) => void;
 };
 
 /**
@@ -79,16 +83,18 @@ export function MobileRecentMovements({ type, rows, categoryCatalog, paymentName
   </div>;
 }
 
-export function SummaryBars({ rows }: { rows: TotalRow[] }) {
-  const {money}=usePrivateMoney();
+export function SummaryBars({ rows, onSelect }: { rows: TotalRow[]; onSelect?: (categoryId: number | null) => void }) {
+  const {money,spokenMoney}=usePrivateMoney();
   const max = Math.max(1, ...rows.map(row => row.total));
-  return <ul className="finora-summary-bars">{rows.map((row, index) => <li key={row.name}>
+  return <ul className="finora-summary-bars">{rows.map((row, index) => <li key={row.name} data-action={onSelect && row.categoryId !== undefined || undefined}>
     <div><span className={"category" in row?"summary-category-label":undefined}>{"category" in row?<><CategoryIcon category={row.category} size={20}/><span>{row.name}</span></>:row.name}</span><b>{money(row.total)}</b></div>
     <div className="finora-summary-track" aria-hidden="true"><i className={index ? "secondary" : undefined} style={{ width: `${Math.max(0, Math.min(100, row.total / max * 100))}%`, ...("category" in row?{backgroundColor:summaryCategoryColor(row.category)}:{}) }}/></div>
+    {/* Last child: the approved `li > div:first-child` layout is untouched. Only groups with ONE identity can be filtered by id. */}
+    {onSelect && row.categoryId !== undefined && <button type="button" className="finora-summary-bar-action" onClick={() => onSelect(row.categoryId ?? null)} aria-label={`Ver no Extrato: ${row.name}, ${spokenMoney(row.total)}`}/>}
   </li>)}</ul>;
 }
 
-export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome, idScope }: Props) {
+export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, incomes, expensesTotal, incomeTotal, categories, categoryCatalog, paymentTotals, cardTotals, cardsTotal, paymentName, onNavigate, onEditExpense, onEditIncome, idScope, shortcut, onOpenCategory }: Props) {
   const {money}=usePrivateMoney();
   const [expanded, setExpanded] = useState<"expense" | "income" | null>(null);
   const [allCategories, setAllCategories] = useState(false);
@@ -118,12 +124,12 @@ export function MobileFinanceSummary({ allowIncome, monthLabel, expenses, income
       {activeExpanded && <MobileRecentMovements type={activeExpanded} rows={activeExpanded === "income" ? recentMovements(incomes) : recentMovements(expenses)} categoryCatalog={categoryCatalog} paymentName={paymentName} onEdit={row => activeExpanded === "income" ? onEditIncome(row as Income) : onEditExpense(row as Expense)} onViewAll={() => onNavigate(activeExpanded === "income" ? "entradas" : "gastos")}/>}
     </div>
 
-    <button type="button" className="finora-summary-shortcut" onClick={() => onNavigate("novo")}><span className="finora-shortcut-icon"><Icon name="plus"/></span><span><strong>Novo gasto</strong><small>Registrar uma despesa</small></span><Chevron/></button>
+    {shortcut}
 
     <section className="finora-category-section" aria-labelledby={categoryId}>
       <div className="finora-section-heading"><h2 id={categoryId}>Onde você gastou</h2><button type="button" className="finora-text-action" onClick={() => onNavigate("relatorio")}>Ver relatório<Chevron/></button></div>
       {categories.length ? <>
-        <SummaryBars rows={allCategories ? categories : categories.slice(0, 3)}/>
+        <SummaryBars rows={allCategories ? categories : categories.slice(0, 3)} onSelect={onOpenCategory}/>
         {categories.length > 3 && <button type="button" className="finora-text-action finora-all-categories" aria-expanded={allCategories} onClick={() => setAllCategories(value => !value)}>{allCategories ? "Mostrar principais" : `Ver todas as categorias (${categories.length})`}<Chevron direction={allCategories ? "up" : "down"}/></button>}
       </> : <SummaryEmpty title="Sem gastos neste mês">Escolha outro período ou registre um gasto para acompanhar suas categorias.</SummaryEmpty>}
     </section>

@@ -15,6 +15,7 @@ function MobileTabIcon({ id, active, fallback }: { id: string; active: boolean; 
     : <path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/>
     : id === "gastos" ? <><path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/></>
     : id === "lancar" || id === "novo" ? <><circle cx="12" cy="12" r="9" fill={active ? "currentColor" : "none"}/><path d="M12 7v10M7 12h10" stroke={active ? "var(--paper)" : "currentColor"}/></>
+    : id === "metas" ? <><path d="M4 6h14a2 2 0 0 1 2 2v11H4a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3h11" fill={active ? "currentColor" : "none"}/><path d="M15 11h5v5h-5a2.5 2.5 0 0 1 0-5Z" fill={active ? "var(--paper)" : "none"} stroke={active ? "var(--paper)" : "currentColor"}/></>
     : id === "mais" ? <><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></>
     : null;
   return shape ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{shape}</svg> : <Icon name={fallback} size={24}/>;
