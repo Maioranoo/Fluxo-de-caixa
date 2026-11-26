@@ -1,5 +1,7 @@
 # Preparação para publicação: migrations, deploy, rollback e decisões pendentes
 
+> **Substituído por [DEPLOY_FINAL_SITES.md](DEPLOY_FINAL_SITES.md)** para o procedimento de publicação. Este documento fica como histórico da análise.
+
 Escopo: análise e documentação. Produção não foi acessada e nenhuma migration foi executada. Cada afirmação está marcada:
 - **[confirmado]**: visto no código ou num teste local;
 - **[indício]**: sugerido pela configuração ou pela documentação, sem confirmação;

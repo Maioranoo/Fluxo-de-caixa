@@ -117,7 +117,8 @@ A senha é solicitada com entrada oculta, sem argumento/histórico/arquivo. O pr
 filho recebe somente o ambiente mínimo da ferramenta e um pipe em memória. Não recebe
 credenciais Cloudflare nem configuração de bindings do aplicativo. O Miniflare cria
 um banco aleatório exclusivamente local, sem persistência, com saída externa negada.
-TEMP/TMP usam diretório descartável dentro de outputs/ e são limpos ao terminar.
+TEMP/TMP usam diretório descartável em %TEMP%\ffbk-verify e são limpos ao terminar
+(caminhos profundos dentro da worktree excedem o limite do Windows para o workerd).
 
 O processo inicializa o schema com as migrações locais confiáveis, valida formato,
 versão, hashes, tipos, IDs e referências/famílias, exige destino vazio e fingerprint

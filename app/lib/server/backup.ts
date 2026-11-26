@@ -56,7 +56,7 @@ export function backupSnapshotSql(version: BackupSchemaVersion = BACKUP_SCHEMA_V
       'definitions',json((SELECT coalesce(json_group_array(json_array(type,name,tbl_name,sql)),'[]') FROM (SELECT type,name,tbl_name,sql FROM sqlite_master WHERE tbl_name IN (${names}) ORDER BY type,name))),
       'info',json_object(${info}),
       'sequences',json((SELECT coalesce(json_group_array(json_array(name,CAST(seq AS TEXT))),'[]') FROM (SELECT name,seq FROM sqlite_sequence WHERE name IN (${names}) ORDER BY name))),
-      'unknown',json((SELECT coalesce(json_group_array(name),'[]') FROM sqlite_master WHERE type='table' AND name NOT IN (${names},'d1_migrations','__drizzle_migrations') AND substr(name,1,7) <> 'sqlite_' AND substr(name,1,4) <> '_cf_'))
+      'unknown',json((SELECT coalesce(json_group_array(name),'[]') FROM sqlite_master WHERE type='table' AND name NOT IN (${names},'d1_migrations','__drizzle_migrations','__appgarden_migrations') AND substr(name,1,7) <> 'sqlite_' AND substr(name,1,4) <> '_cf_'))
     ) ELSE NULL END AS payload FROM volume)
     SELECT CASE WHEN length(CAST(payload AS BLOB)) <= ${BACKUP_MAX_BYTES} THEN payload ELSE NULL END AS payload FROM snapshot`;
 }
