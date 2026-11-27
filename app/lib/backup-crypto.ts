@@ -16,14 +16,12 @@ async function key(password: string, salt: Uint8Array<ArrayBuffer>) {
   return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITERATIONS }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 export async function encryptBackup(plaintext: string, password: string) {
-  if (password.length < 8 || password.length > 50) throw new Error("Use uma senha de 8 a 50 caracteres.");
-  if (new TextEncoder().encode(plaintext).byteLength > MAX_BYTES) throw new Error("O backup excede o limite permitido.");
+  if (password.length < 16 || new TextEncoder().encode(plaintext).byteLength > MAX_BYTES) throw new Error("Use uma senha de pelo menos 16 caracteres e um backup dentro do limite.");
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, await key(password, salt), new TextEncoder().encode(plaintext));
   return JSON.stringify({ format: FORMAT, version: 1, cipher: "AES-256-GCM", kdf: "PBKDF2-SHA256", iterations: ITERATIONS, salt: base64(salt), iv: base64(iv), ciphertext: base64(new Uint8Array(ciphertext)) });
 }
 export async function decryptBackup(envelope: string, password: string) {
-  // Preserve legacy passwords: version 1 backups predate the creation limit.
   if (envelope.length > 2 * 1024 * 1024) throw new Error("Arquivo excede o limite seguro.");
   try {
     const data = JSON.parse(envelope);

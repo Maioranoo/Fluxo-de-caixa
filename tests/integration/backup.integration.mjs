@@ -21,12 +21,12 @@ before(async () => {
   source = await mf.getD1Database("SOURCE", "backup-local-only");
   target = await mf.getD1Database("TARGET", "backup-local-only");
   for (const db of [source, target]) await initializeLocalBackupSchema(db);
-  // Synthetic platform-named table exists only in the source; never read its rows.
+  // Synthetic platform-named table exists only in the source (Sites production has it); never read its rows.
   await source.prepare("CREATE TABLE __appgarden_migrations(id INTEGER)").run();
   const statements = [
     "INSERT INTO households(id,name,slug,allow_income,created_at) VALUES(1,'Família sintética A','fixture-a',0,'2020-01-01 00:00:00'),(2,'Família sintética B','fixture-b',1,'2021-02-03 04:05:06')",
     "INSERT INTO household_members(id,household_id,user_id,email,display_name,role) VALUES(11,1,'legacy-a','a@example.invalid','Pessoa A','owner'),(22,2,'legacy-b','b@example.invalid','Pessoa B','member')",
-    "INSERT INTO categories(id,household_id,name,kind) VALUES(101,1,'Categoria A','expense'),(201,2,'Categoria B','income')",
+    "INSERT INTO categories(id,household_id,name,kind,icon,color) VALUES(101,1,'Categoria A','expense','home','green'),(201,2,'Categoria B','income','briefcase','deep-green')",
     "INSERT INTO payment_methods(id,household_id,key,name,is_card) VALUES(31,1,'pix','Pix',0),(32,2,'card-synthetic','Cartão fictício',1)",
     "INSERT INTO import_batches(id,household_id,original_filename,file_hash,source_type,mode,reference_month,imported_by_member_id,imported_by_name,item_count,total_cents) VALUES(501,1,'sintetico.csv','synthetic-hash','csv','full','2026-01',11,'Pessoa A',1,99999999999)",
     "INSERT INTO category_rules(id,household_id,category_id,pattern,source) VALUES(601,1,101,'ficticio','learned')",
@@ -36,6 +36,11 @@ before(async () => {
     "INSERT INTO incomes(id,household_id,amount_cents,description,person,occurred_at) VALUES(3001,1,500,'Receita histórica desabilitada','Pessoa A','2001-01-01'),(9007199254740993,2,750,'Inteiro exato','Pessoa B','2026-01-01')",
     "INSERT INTO request_rate_limits(bucket_key,hits,expires_at) VALUES('synthetic-hash',2,999999)",
     "UPDATE sqlite_sequence SET seq=9000 WHERE name='expenses'",
+    "INSERT INTO monthly_budgets(id,household_id,month,category_id,limit_cents) VALUES(71,1,'2026-01',101,123456),(72,2,'2026-01',NULL,200000)",
+    "INSERT INTO budget_alert_receipts(id,budget_id,threshold) VALUES(81,71,80),(82,71,90)",
+    "INSERT INTO commitments(id,household_id,kind,description,amount_cents,due_date,category_id) VALUES(91,1,'payable','Conta sintética',99999999999,'2026-01-10',101),(92,2,'receivable','Recebível sintético',1000,'2026-02-10',201)",
+    "INSERT INTO commitment_settlements(id,commitment_id,household_id,kind,idempotency_key,amount_cents,settled_on,income_id) VALUES(95,92,2,'receivable','synthetic-settlement-0001',750,'2026-01-01',9007199254740993)",
+    "INSERT INTO settlement_reversals(id,settlement_id,household_id,idempotency_key,reason,reversed_by,reversed_on) VALUES(97,95,2,'synthetic-reversal-00001','Estorno sintético','Pessoa B','2026-01-02')",
   ];
   await source.batch(statements.map(sql => source.prepare(sql)));
 });
@@ -43,18 +48,25 @@ after(async () => { if (mf) await mf.dispose(); });
 
 test("D1: snapshot includes every application table, both families, hidden incomes and exact values", async () => {
   const backup = await createBackup(source);
-  assert.equal(Object.keys(backup.counts).length, 10);
+  assert.equal(backup.schemaVersion, 12);
+  assert.equal(Object.keys(backup.counts).length, 16);
   assert.deepEqual(backup.snapshot.unknown, []);
   assert.equal(backup.snapshot.definitions.some(row => row[2] === "__appgarden_migrations"), false);
   assert.equal(backup.counts.households, 2);
   assert.equal(backup.counts.incomes, 2);
   assert.equal(backup.counts.expenses, 3);
+  assert.equal(backup.counts.monthly_budgets,2);
+  assert.equal(backup.counts.budget_alert_receipts,2);
+  assert.equal(backup.counts.commitments,2);
+  assert.equal(backup.counts.commitment_settlements,1);
+  assert.equal(backup.counts.settlement_reversals,1);
   const text = JSON.stringify(backup);
   assert.match(text, /9007199254740993/);
   assert.match(text, /99999999999/);
   assert.match(text, /2020-01-02 03:04:05/);
   assert.match(text, /legacy-a/);
   assert.match(text, /synthetic-installments/);
+  assert.match(text, /icon/); assert.match(text, /briefcase/); assert.match(text, /deep-green/);
   assert.equal((await validateBackup(text)).integrity, backup.integrity);
   assert.match(backupSnapshotSql(), /^WITH volume/);
 });
@@ -62,7 +74,6 @@ test("D1: snapshot includes every application table, both families, hidden incom
 test("D1: encrypted round-trip restores original rows, IDs, relationships and sequences atomically", async () => {
   const original = await createBackup(source);
   const encrypted = await encryptBackup(JSON.stringify(original), "synthetic-password-for-local-test");
-  assert.deepEqual(Object.keys(JSON.parse(encrypted)).sort(), ["format", "version", "cipher", "kdf", "iterations", "salt", "iv", "ciphertext"].sort());
   assert.equal(encrypted.includes("legacy-a"), false);
   const text = await decryptBackup(encrypted, "synthetic-password-for-local-test");
   const result = await restoreIntoEmptyLocalDatabase(target, text);

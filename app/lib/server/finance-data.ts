@@ -1,5 +1,4 @@
 import "server-only";
-import { recentTransactionQueries } from "./recent-transactions";
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { requireHousehold } from "../../../db/tenancy";
@@ -8,6 +7,8 @@ import { bucketFinanceRows, parseFinanceMonths } from "../finance-months";
 import type { FinancePayload } from "../finance-client";
 import { measureOperation } from "./observability/measure.ts";
 import { observabilityForRequest } from "./observability/runtime.ts";
+import { viewerKey } from "./viewer-key.ts";
+import { effectiveExpenseFilter, effectiveIncomeFilter } from "./effective-entries.ts";
 
 export class InvalidFinanceMonthsError extends Error {}
 
@@ -21,12 +22,12 @@ export async function loadFinanceData(request: Request, month: string, months: s
   const db = getDb();
   const { logger, config } = observabilityForRequest(request);
   const queries = [
-    db.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon, color: categories.color }).from(categories).where(eq(categories.householdId, context.householdId)).orderBy(asc(categories.name)),
+    db.select({ id: categories.id, name: categories.name, kind: categories.kind, iconKey: categories.iconKey, colorKey: categories.colorKey }).from(categories).where(eq(categories.householdId, context.householdId)).orderBy(asc(categories.name)),
     db.select({ id: expenses.id, amountCents: expenses.amountCents, description: expenses.description, categoryId: expenses.categoryId, category: categories.name, paymentMethod: expenses.paymentMethod, person: expenses.person, occurredAt: expenses.occurredAt, referenceMonth: expenses.referenceMonth, importBatchId: expenses.importBatchId, installmentGroupId: expenses.installmentGroupId })
       .from(expenses).leftJoin(categories, and(eq(expenses.categoryId, categories.id), eq(categories.householdId, context.householdId)))
-      .where(and(eq(expenses.householdId, context.householdId), or(inArray(expenses.referenceMonth, requestedMonths), and(isNull(expenses.referenceMonth), gte(expenses.occurredAt, start), lt(expenses.occurredAt, end))))).orderBy(asc(expenses.occurredAt), asc(expenses.id)),
+      .where(and(eq(expenses.householdId, context.householdId), or(inArray(expenses.referenceMonth, requestedMonths), and(isNull(expenses.referenceMonth), gte(expenses.occurredAt, start), lt(expenses.occurredAt, end))), /* effective only: entries of reversed settlements stay stored for audit */ effectiveExpenseFilter())).orderBy(asc(expenses.occurredAt), asc(expenses.id)),
     db.select({ id: incomes.id, amountCents: incomes.amountCents, description: incomes.description, categoryId: incomes.categoryId, category: categories.name, person: incomes.person, occurredAt: incomes.occurredAt })
-      .from(incomes).leftJoin(categories, and(eq(incomes.categoryId, categories.id), eq(categories.householdId, context.householdId))).where(and(eq(incomes.householdId, context.householdId), gte(incomes.occurredAt, start), lt(incomes.occurredAt, end))).orderBy(asc(incomes.occurredAt), asc(incomes.id)),
+      .from(incomes).leftJoin(categories, and(eq(incomes.categoryId, categories.id), eq(categories.householdId, context.householdId))).where(and(eq(incomes.householdId, context.householdId), gte(incomes.occurredAt, start), lt(incomes.occurredAt, end), effectiveIncomeFilter())).orderBy(asc(incomes.occurredAt), asc(incomes.id)),
     db.select({ id: householdMembers.id, name: householdMembers.displayName, email: householdMembers.email, role: householdMembers.role }).from(householdMembers).where(eq(householdMembers.householdId, context.householdId)).orderBy(asc(householdMembers.displayName)),
     db.select({ id: paymentMethods.id, key: paymentMethods.key, name: paymentMethods.name, isCard: paymentMethods.isCard }).from(paymentMethods).where(eq(paymentMethods.householdId, context.householdId)).orderBy(asc(paymentMethods.name)),
     db.select({ id: households.id, name: households.name, allowIncome: households.allowIncome }).from(households).where(context.isAdmin ? undefined : sql`0`).orderBy(asc(households.name)),
@@ -56,18 +57,11 @@ export async function loadFinanceData(request: Request, month: string, months: s
     household: { id: context.householdId, name: context.householdName, allowIncome },
     currentMember: memberRows.some(member => member.name === context.displayName) ? context.displayName : memberRows[0]?.name ?? "",
     isAdmin: context.isAdmin,
+    viewerKey: await viewerKey(context.email),
   };
 }
 
 function nextMonth(month: string) {
   const [year, number] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
-}
-
-export async function loadRecentTransactions(request: Request, through: string) {
-  const context = await requireHousehold(request), db = getDb();
-  const [household] = await db.select({allowIncome:households.allowIncome}).from(households).where(eq(households.id,context.householdId)).limit(1);
-  const allowIncome = household?.allowIncome === true;
-  const [expenseRows,incomeRows] = await db.batch(recentTransactionQueries(db,context.householdId,through,allowIncome));
-  return {householdId:context.householdId,allowIncome,expenses:expenseRows,incomes:allowIncome?incomeRows:[]};
 }

@@ -10,8 +10,7 @@ export function AdminBackup() {
   async function download(event: React.FormEvent) {
     event.preventDefault();
     if (locked.current) return;
-    if (password.length < 8 || password.length > 50) { setMessage({ error: true, text: "Use uma senha de 8 a 50 caracteres." }); return; }
-    if (password !== confirmation) { setMessage({ error: true, text: "Confirme a mesma senha." }); return; }
+    if (password.length < 16 || password !== confirmation) { setMessage({ error: true, text: "Use pelo menos 16 caracteres e confirme a mesma senha." }); return; }
     locked.current = true; setBusy(true); setMessage(null);
     try {
       const response = await fetch("/api/admin/backup", { method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json" } });
@@ -36,9 +35,8 @@ export function AdminBackup() {
     <form className="admin-form" onSubmit={download} aria-busy={busy}>
       <p>Inclui os dados completos de todas as famílias, inclusive receitas desabilitadas e histórico de importações. Limite de 20 mil registros e 1 MiB; acima disso, a exportação é interrompida.</p>
       <p>Guarde uma senha forte em local separado. Ela protege o arquivo no seu navegador e não é enviada ao servidor. Sem a senha, não há recuperação.</p>
-      <p>A senha deve ter de 8 a 50 caracteres.</p>
-      <label>Senha do arquivo<input type="password" autoComplete="new-password" minLength={8} maxLength={50} required disabled={busy} value={password} onChange={e => setPassword(e.target.value)} /></label>
-      <label>Confirme a senha<input type="password" autoComplete="new-password" minLength={8} maxLength={50} required disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>
+      <label>Senha do arquivo<input type="password" autoComplete="new-password" minLength={16} maxLength={256} required disabled={busy} value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <label>Confirme a senha<input type="password" autoComplete="new-password" minLength={16} maxLength={256} required disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>
       {message && <StatusNotice message={message.text} tone={message.error ? "error" : "success"} onClose={() => setMessage(null)} />}
       <button className="primary" disabled={busy} type="submit">{busy ? "Preparando backup…" : "Baixar backup criptografado"}</button>
       <p>A restauração não está disponível no aplicativo. Faça a verificação em banco local isolado conforme a documentação.</p>

@@ -3,6 +3,7 @@ import { FinanceDashboard } from "./components/finance-dashboard";
 import { adjacentMonths } from "./lib/finance-client";
 import { loadFinanceData } from "./lib/server/finance-data";
 import { observabilityForRequest } from "./lib/server/observability/runtime";
+import { saoPauloMonth } from "./lib/server/sao-paulo-calendar";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,6 @@ export default async function Home() {
   }
 
   return <FinanceDashboard initialFinance={initialFinance}/>;
-}
-
-function saoPauloMonth() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).formatToParts(new Date());
-  const year = parts.find(part => part.type === "year")!.value;
-  const month = parts.find(part => part.type === "month")!.value;
-  return `${year}-${month}`;
 }
 
 function initialRequestUrl(requestHeaders: Headers) {

@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "somente-despesas: desktop conserva cabeçalho, controles e editor"
+  ],
+  "entries": [],
+  "consoleErrors": [],
+  "nativeDialogs": [],
+  "functionalFilesUnchanged": true
+}

@@ -1,0 +1,31 @@
+.more-settings-content { display: none; }
+
+@media screen and (max-width: 800px) {
+  .mobile-more-options.more-desktop-content { display: none; }
+  .app-shell > .modal-backdrop:has(> .more-settings-dialog) { align-items: stretch; padding: 0; }
+  .app-shell .edit-modal.more-settings-dialog { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); border: 0; border-radius: 0; background: var(--canvas); box-shadow: none; font-family: "Family Summary Inter", Inter, sans-serif; overflow-y: auto; overscroll-behavior: contain; }
+  .more-settings-dialog > .dialog-heading { align-items: flex-start; gap: 12px; margin: 0 0 24px; }
+  .more-settings-dialog > .dialog-heading h2 { font-size: 27px; line-height: 33px; letter-spacing: -.025em; }
+  .more-settings-dialog > .dialog-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+  .more-settings-dialog > .dialog-heading .icon-button { flex-shrink: 0; width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 12px; color: var(--green); background: var(--paper); }
+  .more-settings-content { display: grid; gap: 16px; }
+  .more-settings-family { display: flex; align-items: center; gap: 16px; min-height: 97px; padding: 16px; border-radius: 18px; background: var(--paper); }
+  .more-settings-avatar { display: grid; place-items: center; flex: 0 0 60px; height: 60px; border-radius: 50%; color: var(--green); background: var(--green-soft); }
+  .more-settings-family > div { min-width: 0; }
+  .more-settings-family small { display: block; color: var(--muted); font-size: 12px; line-height: 17px; }
+  .more-settings-family strong { display: block; margin-top: 2px; color: var(--ink); font-size: 17px; line-height: 22px; overflow-wrap: anywhere; }
+  .more-settings-family p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+  .more-settings-selector { display: grid; gap: 8px; color: var(--muted); font-size: 12px; line-height: 18px; }
+  .more-settings-selector select { width: 100%; min-height: 52px; padding: 12px 14px; border: 1.5px solid transparent; border-radius: 12px; color: var(--ink); background: var(--paper); font-family: inherit; font-size: 16px; line-height: 22px; }
+  .more-settings-selector select:focus-visible { border-color: var(--green); outline: 0; box-shadow: none; }
+  .more-settings-group { display: grid; gap: 16px; margin-top: 8px; }
+  .more-settings-group h3 { margin: 0; color: var(--ink); font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .more-settings-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 79px; padding: 16px 18px; border: 0; border-radius: 18px; color: var(--ink); background: var(--paper); font-family: inherit; text-align: left; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+  .more-settings-row > svg { flex-shrink: 0; color: var(--green); }
+  .more-settings-row > span { flex: 1; min-width: 0; }
+  .more-settings-row strong { display: block; font-size: 15px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .more-settings-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+  .more-settings-row > .more-settings-chevron { color: var(--muted); }
+  .more-settings-row:active { opacity: .8; background: var(--green-soft); }
+  .more-settings-row:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+}

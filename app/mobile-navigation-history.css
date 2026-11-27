@@ -1,0 +1,5 @@
+@media (max-width:800px){
+  /* The leave confirmation must sit above the editor whose draft it protects. */
+  .modal-backdrop:has(>.mobile-navigation-leave){z-index:300}
+  .mobile-navigation-leave{font-family:"Family Summary Inter",Inter,sans-serif}
+}

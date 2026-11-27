@@ -1,9 +1,5 @@
 /* New presentation is screen-only: desktop (>800px) and print retain globals.css. */
 .mobile-only { display: none; }
-.mobile-more-options { display: grid; gap: 10px; }
-.mobile-more-options > button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); font-size: 1rem; text-align: left; }
-.mobile-more-options > button svg { color: var(--green); flex-shrink: 0; }
-.mobile-more-options label { display: grid; gap: 8px; margin-top: 12px; font-size: 1rem; font-weight: 600; }
 
 @media screen and (max-width: 800px) {
   .app-shell {
@@ -204,26 +200,32 @@
     right: 0;
     bottom: 0;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
     background: var(--paper);
     box-shadow: none;
   }
-  .app-shell .mobile-bottom-nav button { min-height: 62px; min-width: 0; padding: 8px 2px; font-size: clamp(10px, 2.7vw, 12px); gap: 7px; color: var(--mobile-muted); }
-  .app-shell .mobile-bottom-nav button.active { color: var(--green); background: var(--green-soft); }
-  .app-shell .mobile-bottom-nav button.main-action { color: #fff; background: #a8323e; }
-  .app-shell .mobile-bottom-nav svg { width: 22px; height: 22px; }
+  .app-shell .mobile-bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 4px 2px; border: 0; border-radius: 0; gap: 1px; color: var(--muted); background: transparent; font: 400 11px/14px "Family Summary Inter", Inter, sans-serif; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; transition: color var(--fast); }
+  .app-shell .mobile-bottom-nav button.active { color: var(--ink); background: transparent; }
+  .app-shell .mobile-bottom-nav button.active svg { color: var(--green); }
+  .app-shell .mobile-bottom-nav button:hover { background: transparent; }
+  .app-shell .mobile-bottom-nav button:active { background: var(--green-soft); }
+  .app-shell .mobile-bottom-nav button:focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
+  .app-shell .mobile-bottom-nav svg { flex-shrink: 0; width: 24px; height: 24px; }
   .app-shell .edit-modal { width: min(560px,100%); padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px; }
   .app-shell .dialog-heading h2, .app-shell .edit-modal > h2 { font-size: 22px; overflow-wrap: anywhere; }
   .app-shell .dialog-heading p { font-size: 14px; line-height: 1.6; }
   .app-shell .modal-actions { flex-wrap: wrap; gap: 10px; }
   .app-shell .modal-actions > button { flex: 1 1 120px; }
-  .app-shell .mobile-income-history { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 12px; }
   .app-shell .mobile-action-grid { grid-template-columns: minmax(0,1fr); }
   .app-shell .mobile-action-grid .mobile-expense-action { color: var(--red); }
+  .app-shell .mobile-more-options { display: grid; gap: 10px; }
+  .app-shell .mobile-more-options > button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); font-size: 15px; text-align: left; }
+  .app-shell .mobile-more-options > button svg { color: var(--green); flex-shrink: 0; }
+  .app-shell .mobile-more-options label { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; }
 }
 
 @media screen and (max-width: 359px) {
@@ -251,53 +253,4 @@
   }
   .app-shell .import-batch-items .mobile-only { display: inline; }
   .app-shell .notice.info { background: #f1f1e8; color: #40564b; }
-}
-
-/* Mobile refinement: preserve desktop and print presentation. */
-@media screen and (max-width: 800px) {
-  .app-shell .desktop-only { display: none; }
-  .app-shell .summary-money strong, .app-shell .hero-card strong, .app-shell .metric strong {
-    white-space: nowrap; overflow-wrap: normal; word-break: normal;
-    font-variant-numeric: tabular-nums;
-  }
-  .app-shell .hero-card strong, .app-shell .summary-money.balance strong { font-size: clamp(20px, 5.8vw, 28px); }
-  .app-shell .summary-money.incomes strong, .app-shell .summary-money.expenses strong { font-size: clamp(19px, 5vw, 24px); }
-  .app-shell.view-gastos .app-sidebar { padding-top: 16px; }
-  .app-shell.view-gastos main { padding-top: 12px; }
-  .app-shell.view-gastos .mobile-wallet-context { margin-bottom: 12px; font-size: 12px; }
-  .app-shell.view-gastos .mobile-wallet-context span { display: none; }
-  .app-shell.view-gastos .app-header { gap: 8px; margin-bottom: 14px; }
-  .app-shell.view-gastos h1 { font-size: 24px; }
-  .app-shell .expense-page-actions { padding: 12px; gap: 10px; margin-bottom: 14px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
-  .app-shell .expense-page-actions > div { display: none; }
-  .app-shell .expense-page-actions .primary { width: 100%; background: var(--green-soft); color: var(--green); min-height: 44px; }
-  .app-shell .mobile-bottom-nav { gap: 2px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
-  .app-shell .mobile-bottom-nav button { font-size: 11px; gap: 5px; }
-  .app-shell .month-confirm { width: auto; min-width: 104px; padding: 12px 18px; font-size: 14px; font-weight: 650; }
-  .app-shell .report-head { display: block; padding: 16px 20px; }
-  .app-shell .report-head > div { display: none; }
-  .app-shell .report-head .primary { width: 100%; }
-  .app-shell .category-form { gap: 10px; margin-bottom: 16px; }
-  .app-shell .mobile-section-links { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .app-shell .mobile-section-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--green); background: var(--paper); text-decoration: none; font-size: 13px; font-weight: 650; }
-  .app-shell .admin-grid > .mobile-section-links { grid-column: 1 / -1; margin-bottom: 0; }
-  .app-shell [id^="admin-"], .app-shell #category-list, .app-shell #category-name { scroll-margin-top: 16px; scroll-margin-bottom: 112px; }
-  .app-shell button, .app-shell .mobile-section-links a { transition: background-color 140ms ease, color 140ms ease; }
-}
-@media screen and (max-width: 480px) {
-  .app-shell .summary-finance-grid { grid-template-columns: minmax(0, 1fr); }
-  .app-shell .summary-money.incomes, .app-shell .summary-money.expenses { min-height: 104px; padding: 16px 20px; }
-}
-@media screen and (max-width: 800px) {
-  .app-shell .expense-filter-fields { display: none; }
-  .app-shell .mobile-expense-filters { flex-direction: column; gap: 12px; min-width: 0; }
-  .app-shell .mobile-expense-filters > button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
-  .app-shell .mobile-expense-filters > button > span { border-radius: 999px; min-width: 24px; background: var(--green-soft); color: var(--green); }
-  .app-shell .expense-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  .app-shell .expense-filter-chips button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; }
-  .app-shell .expense-filter-chips svg { flex: 0 0 16px; width: 16px; height: 16px; }
-  .app-shell .expense-filter-draft { display: grid; gap: 18px; }
-  .app-shell .expense-filter-draft label { display: grid; gap: 8px; font-size: 14px; }
-  .app-shell .expense-filter-draft p { margin: 0; color: var(--mobile-muted); font-size: 13px; }
-  .app-shell .expense-filters-sheet .modal-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 }

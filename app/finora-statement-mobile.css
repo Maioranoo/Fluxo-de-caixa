@@ -1,0 +1,11 @@
+/* Component rules apply on every screen (the desktop layout adapts them in finora-desktop.css); mobile-only chrome stays nested. */
+@media screen {
+  .app-shell[data-expenses-view] .income-desktop { display: none; }
+  .finora-income-card .finora-expense-symbol { color: var(--green); background: var(--green-soft); }
+  .finora-income-card .finora-expense-value { color: var(--green); }
+  .statement-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+  .statement-tools button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--green); background: transparent; font-size: 12px; font-weight: 700; }
+  .statement-expense-only { display: inline-flex; align-items: center; min-height: 44px; padding: 5px 13px; color: var(--ink); font-size: 12px; }
+  .statement-totals { display: grid; gap: 2px; text-align: right; }
+  .statement-totals strong { font-size: 12px; }
+}

@@ -2,11 +2,8 @@
 
 ## Estado e separação do release
 
-Composição isolada baseada exclusivamente na versão 52, commit
-`243b7642c54afe1e707d8e0e87fdaeab7ffe17f0`. Os arquivos novos de backup foram
-copiados do desenvolvimento posterior ao release mobile, mas o commit mobile
-`b5760c3958764f0b05ad61ffc5b91cf2b8d20102` NÃO foi aplicado aqui.
-A autenticação, os estilos e as telas existentes da versão 52 foram preservados. Nenhum commit/push/deploy, consulta financeira real,
+Implementação local posterior ao commit mobile `b5760c3958764f0b05ad61ffc5b91cf2b8d20102`.
+Esse commit não foi alterado. Nenhum commit/push/deploy, consulta financeira real,
 migração remota, binding, segredo, audiência ou configuração remota foi executado.
 Não há endpoint de restauração. Não houve alteração do mecanismo de autenticação.
 
@@ -33,16 +30,10 @@ preservar todas as dez tabelas de aplicação; não equivale a cookies ou creden
 
 Inclui os high-water marks de sqlite_sequence das tabelas conhecidas, preservando
 o próximo ID mesmo após exclusões. Não lê linhas de d1_migrations,
-__drizzle_migrations, __appgarden_migrations, sqlite_* ou _cf_* (exceto sqlite_sequence, com finalidade
+__drizzle_migrations, sqlite_* ou _cf_* (exceto sqlite_sequence, com finalidade
 explicitada). Tabelas de aplicação desconhecidas provocam recusa, sem omissão
 silenciosa. Nome, estrutura e SQL de schema são metadados; não são executados a
 partir do arquivo. A restauração usa somente migrações locais versionadas confiáveis.
-
-O backup cobre integralmente as dez tabelas da aplicação, não necessariamente o
-estado interno da hospedagem ou seu histórico de migrações. A exceção literal
-`__appgarden_migrations` é uma decisão de escopo: não há dependência no código da
-aplicação, mas sua finalidade interna não foi confirmada documentalmente pela plataforma.
-Seu conteúdo não é lido nem restaurado. Outras tabelas desconhecidas continuam bloqueadas.
 
 ## Exportação e consistência
 
@@ -93,7 +84,7 @@ do arquivo é executado. Versão/schema incompatível é recusada, sem conversã
 
 ## Confidencialidade e entrega
 
-Na Administração, o operador escolhe/confirma senha de 8–50 caracteres. A senha
+Na Administração, o operador escolhe/confirma senha de 16–256 caracteres. A senha
 permanece no navegador, nunca vai ao endpoint. O JSON em claro é entregue somente
 à sessão administrativa por HTTPS, com private/no-store e bloqueio de cache CDN.
 O navegador criptografa e faz uma conferência de descriptografia antes de iniciar
@@ -126,7 +117,8 @@ A senha é solicitada com entrada oculta, sem argumento/histórico/arquivo. O pr
 filho recebe somente o ambiente mínimo da ferramenta e um pipe em memória. Não recebe
 credenciais Cloudflare nem configuração de bindings do aplicativo. O Miniflare cria
 um banco aleatório exclusivamente local, sem persistência, com saída externa negada.
-TEMP/TMP usam diretório descartável dentro de outputs/ e são limpos ao terminar.
+TEMP/TMP usam diretório descartável em %TEMP%\ffbk-verify e são limpos ao terminar
+(caminhos profundos dentro da worktree excedem o limite do Windows para o workerd).
 
 O processo inicializa o schema com as migrações locais confiáveis, valida formato,
 versão, hashes, tipos, IDs e referências/famílias, exige destino vazio e fingerprint
@@ -185,12 +177,3 @@ conteúdo aprovado; confirmar limites reais do plano sem ler dados desnecessári
 conferir a nova área em Safari/desktop e acesso administrativo na hospedagem autorizada;
 definir quem guarda senha/arquivos e quem executará uma recuperação real. A restauração
 local validada não deve ser anunciada como restauração de produção já disponível.
-
-
-## Personalização de categorias — schema 8
-
-A migração 0008 adiciona somente `categories.icon` e `categories.color`, opcionais. Não regrava categorias, IDs ou lançamentos. O exportador inclui ambas as colunas e emite `schemaVersion: 8`; o envelope criptografado `.ffbackup`, AES-GCM e PBKDF2 permanecem inalterados.
-
-Backups de schema 7 continuam aceitos com as verificações de hashes, contagens, relacionamentos e schema completas. O verificador local valida o manifesto primeiro e aplica apenas as migrações versionadas até o schema declarado (7 ou 8) em um destino novo e vazio. Não executa DDL obtido do backup e não restaura em produção. Para atualizar uma cópia restaurada de schema 7, aplique depois a migração aditiva 0008 no ambiente local, preservando a validação anterior.
-
-Rollback de código não remove as novas colunas. Versões anteriores ao suporte ao schema 8 podem recusar novas exportações de backup por incompatibilidade de colunas; não remova as colunas para contornar essa proteção.

@@ -1,0 +1,23 @@
+{
+  "checks": [
+    "allowIncome activation awaits complete reload",
+    "failed reload never presents stale consolidated totals",
+    "disable income removes income destinations and totals",
+    "optimistic income deletion rollback network",
+    "optimistic income deletion rollback http",
+    "duplicate category submit sends one request",
+    "late expense reply cannot contaminate another family",
+    "late write cannot change the new period",
+    "edit expense retains draft on network failure 390",
+    "edit expense retains draft on network failure 1280",
+    "member never gets household switch or admin destination",
+    "card chart and metrics agree false",
+    "card chart and metrics agree true",
+    "duplicate expense submit cannot create two requests",
+    "failed expense preserves form and explicit error"
+  ],
+  "failures": [],
+  "consoleErrors": [],
+  "localOrigin": "http://127.0.0.1:50070",
+  "publicPreviewUsed": false
+}

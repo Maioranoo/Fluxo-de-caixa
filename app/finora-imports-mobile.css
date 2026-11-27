@@ -1,0 +1,110 @@
+.import-mobile-context, .import-category-preview, .import-editor-error { display: none; }
+
+@media screen and (max-width: 800px) {
+  .app-shell main:has(.import-workspace) { padding: 16px 24px calc(112px + env(safe-area-inset-bottom)); font-family: "Family Summary Inter", Inter, sans-serif; }
+  .app-shell main:has(.import-workspace) > .app-header { display: none; }
+  .app-shell main section:has(> .import-workspace) { padding: 0; border: 0; background: transparent; }
+  .app-shell section:has(> .import-workspace) > .expense-filter,
+  .app-shell section:has(> .import-workspace) > .table-wrap,
+  .app-shell section:has(> .import-workspace) > .import-pagination { display: none; }
+  .app-shell .import-workspace { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; min-width: 0; }
+  .app-shell .import-workspace .import-workspace-head { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 12px; align-items: flex-start; margin-bottom: 24px; }
+  .app-shell .import-workspace-head h2 { font-size: 28px; line-height: 34px; letter-spacing: -.025em; }
+  .app-shell .import-workspace-head p { margin-top: 4px; font-size: 13px; line-height: 20px; }
+  .app-shell .import-workspace-head > button { flex: none; padding: 0 4px; min-height: 44px; border: 0; background: transparent; color: var(--green); }
+  .app-shell .import-mobile-context { display: grid; gap: 16px; margin-bottom: 24px; }
+  .app-shell .import-mobile-context > p { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
+  .app-shell .import-mobile-context ol { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+  .app-shell .import-mobile-context li { display: grid; justify-items: center; gap: 8px; font-size: 10px; line-height: 14px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+  .app-shell .import-mobile-context li > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); background: var(--paper); font-size: 12px; font-weight: 700; }
+  .app-shell .import-mobile-context li[aria-current], .import-mobile-context li.completed { color: var(--green); }
+  .app-shell .import-mobile-context li[aria-current] > span { color: var(--paper); background: var(--deep-green, #112c25); }
+  .app-shell .import-mobile-context li.completed > span { color: var(--green); background: var(--green-soft); }
+  .app-shell .import-configure { gap: 24px; }
+  .app-shell .import-workspace label, .import-editor-modal .import-row-editor > label { display: grid; min-width: 0; gap: 8px; color: var(--muted); font: 400 12px/18px "Family Summary Inter", Inter, sans-serif; }
+  .app-shell .import-workspace input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.financial-native-select), .import-editor-modal input:not(.financial-native-select) { min-width: 0; min-height: 52px; padding: 14px; border: 1.5px solid transparent; border-radius: 12px; color: var(--ink); background: var(--paper); font: 400 16px/22px "Family Summary Inter", Inter, sans-serif; }
+  .app-shell .import-workspace input:focus-visible, .import-editor-modal input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .app-shell .import-workspace input[type=checkbox], .import-workspace input[type=radio] { accent-color: var(--green); width: 20px; height: 20px; flex-shrink: 0; }
+  .app-shell .import-fields, .import-defaults, .mapping-fields, .import-row-editor { gap: 20px; }
+  .app-shell .import-fields legend { color: var(--ink); font-size: 14px; line-height: 20px; margin-bottom: 12px; }
+  .app-shell .import-workspace .choice-card { padding: 16px; gap: 12px !important; border: 1px solid transparent; border-radius: 18px; background: var(--paper); }
+  .app-shell .import-workspace .choice-card:has(input:checked) { border-color: var(--green); background: var(--green-soft); }
+  .app-shell .choice-card b { font-size: 14px; line-height: 20px; color: var(--ink); }
+  .app-shell .import-workspace .choice-card small { margin-top: 4px; font-size: 12px; line-height: 18px; }
+  .app-shell .import-workspace .file-drop { padding: 24px 16px; min-height: 190px; border: 1px dashed var(--green); border-radius: 20px; background: var(--green-soft); }
+  .app-shell .import-workspace .file-drop b { font-size: 16px; color: var(--green); }
+  .app-shell .import-workspace .file-drop small { font-size: 12px; line-height: 18px; }
+  .app-shell .file-drop input { max-width: 100%; color: var(--ink); font-size: 12px; border-radius: 12px; }
+  .app-shell .file-drop input::file-selector-button { min-height: 44px; padding: 8px 12px; margin-right: 8px; border: 0; border-radius: 8px; color: var(--paper); background: var(--green); font: inherit; }
+  .app-shell .import-step-copy h3 { font-size: 18px; line-height: 24px; overflow-wrap: anywhere; }
+  .app-shell .import-step-copy p { font-size: 13px; line-height: 20px; margin-top: 8px; }
+  .app-shell .import-workspace button.primary, .import-workspace button.secondary, .import-editor-modal .modal-actions button { min-height: 48px; border-radius: 13px; font-family: "Family Summary Inter", Inter, sans-serif; font-size: 14px; line-height: 20px; white-space: normal; }
+  .app-shell .import-workspace button.primary, .import-editor-modal .modal-actions .primary { background: #112c25; color: var(--paper); }
+  .app-shell .import-workspace button.secondary { background: var(--paper); color: var(--green); border-color: transparent; }
+  .app-shell .import-workspace button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .app-shell .import-workspace button:active { filter: brightness(.95); }
+  .app-shell .import-workspace button:disabled { opacity: .5; cursor: not-allowed; }
+  .app-shell .import-workspace .import-actions { position: static; display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; margin-top: 12px; padding: 0; background: transparent; }
+  .app-shell .import-actions .primary { grid-row: 1; }
+  .app-shell .import-review { gap: 16px; }
+  .app-shell .import-workspace .import-review-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .app-shell .import-review-summary > div { padding: 16px; background: #112c25; color: var(--paper); border: 0; border-radius: 18px; }
+  .app-shell .import-review-summary > div > span { color: #c6dcd4; font-size: 11px; line-height: 16px; }
+  .app-shell .import-review-summary strong { font-size: 18px; line-height: 24px; overflow-wrap: anywhere; }
+  .app-shell .import-workspace .select-all { display: flex !important; grid-column: 1/-1; gap: 12px; min-height: 48px; padding: 8px 0; background: transparent; border: 0; font-size: 13px; line-height: 20px; color: var(--ink); }
+  .app-shell .bulk-editor { gap: 16px; padding: 20px 16px; border: 0; border-radius: 20px; background: var(--green-soft); }
+  .app-shell .import-preview-cards { gap: 12px; }
+  .app-shell .import-preview-cards article { padding: 16px; gap: 12px; border: 0; border-radius: 20px; background: var(--paper); }
+  .app-shell .import-preview-cards .import-card-select { min-height: 44px; gap: 10px !important; font-size: 12px; }
+  .app-shell .import-workspace .import-card-main { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: start; }
+  .app-shell .import-card-main strong { font-size: 14px; line-height: 20px; }
+  .app-shell .import-card-main b { font-size: 14px; line-height: 20px; color: var(--red); }
+  .app-shell .import-preview-cards dl { gap: 12px; }
+  .app-shell .import-preview-cards dl > div { min-width: 0; }
+  .app-shell .import-preview-cards dt { font-size: 10px; line-height: 16px; color: var(--muted); }
+  .app-shell .import-preview-cards dd { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+  .app-shell .import-category-label { display: flex; align-items: center; gap: 8px; }
+  .app-shell .import-category-label .category-badge { flex: none; border-radius: 10px; }
+  .app-shell .import-card-warnings span { font-size: 11px; line-height: 16px; border-radius: 8px; }
+  .app-shell .import-workspace .import-alert { border-radius: 16px; padding: 16px; gap: 6px; }
+  .app-shell .import-alert span { font-size: 12px; line-height: 18px; }
+  .app-shell .import-pagination { flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+  .app-shell .import-pagination span { font-size: 12px; line-height: 18px; }
+  .app-shell .import-complete { padding: 24px 16px; border-radius: 20px; gap: 16px; }
+  .app-shell .import-complete p { font-size: 13px; line-height: 20px; }
+  .app-shell .import-history { margin-top: 32px; padding-top: 24px; border: 0; }
+  .app-shell .import-section-heading h3 { font-size: 18px; line-height: 24px; }
+  .app-shell .import-section-heading p, .import-muted { font-size: 12px; line-height: 18px; }
+  .app-shell .import-batch-list { gap: 16px; margin-top: 16px; }
+  .app-shell .import-batch-list .import-batch { padding: 16px; border: 0; border-radius: 20px; background: var(--paper); }
+  .app-shell .import-batch-list .import-batch-summary { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .app-shell .import-batch-summary b { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .app-shell .import-batch-list article span { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+  .app-shell .import-batch-summary strong { font-size: 18px; line-height: 24px; }
+  .app-shell .import-batch-list .import-batch-actions { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .app-shell .import-batch-list .import-batch-actions button { grid-column: auto; padding: 10px; background: var(--canvas); }
+  .app-shell .import-batch-list .import-batch-actions .danger-text { color: var(--red); }
+  .app-shell .import-batch-items h4 { overflow-wrap: anywhere; font-size: 13px; line-height: 20px; }
+  .app-shell .import-batch-items-list > div { padding: 12px 0; min-width: 0; }
+  .app-shell .import-batch-items-list b { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; }
+  .app-shell .import-batch-items-list strong { font-size: 13px; line-height: 20px; }
+  .app-shell .import-batch-items-list small { overflow-wrap: anywhere; font-size: 11px; line-height: 18px; }
+  .app-shell .import-editor-modal { width: 100%; max-width: 480px; max-height: min(var(--import-editor-height,100dvh),100dvh); margin: 0; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--canvas); font-family: "Family Summary Inter", Inter, sans-serif; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 24px; }
+  .app-shell .modal-backdrop:has(> .import-editor-modal) { align-items: flex-end; padding: 0; }
+  .app-shell .import-editor-modal .dialog-heading { margin-bottom: 24px; }
+  .app-shell .import-editor-modal h2 { font-size: 24px; line-height: 30px; letter-spacing: -.02em; }
+  .app-shell .import-editor-modal .dialog-heading p { font-size: 13px; line-height: 20px; }
+  .app-shell .import-editor-modal .import-row-editor { grid-template-columns: minmax(0,1fr); }
+  .app-shell .import-editor-modal .financial-money-field { background: var(--paper); border-radius: 12px; }
+  .app-shell .import-editor-modal .financial-money-field input { min-width: 0; width: 100%; }
+  .app-shell .import-editor-modal .modal-actions { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); margin-top: 24px; }
+  .app-shell .import-editor-modal .modal-actions .primary { grid-row: 1; }
+  .app-shell .import-category-preview { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--ink); font-size: 14px; line-height: 20px; }
+  .app-shell .import-category-preview > span:last-child { overflow-wrap: anywhere; }
+  .app-shell .import-editor-error { display: block; padding: 16px; margin-bottom: 20px; border-radius: 12px; color: var(--red); background: var(--paper); font-size: 13px; line-height: 20px; }
+}
+
+@media screen and (max-width: 360px) {
+  .app-shell .import-workspace .import-card-main { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .app-shell .import-workspace .import-review-summary { grid-template-columns: minmax(0,1fr); }
+}

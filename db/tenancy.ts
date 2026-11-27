@@ -31,14 +31,14 @@ export type HouseholdContext = {
   isAdmin: boolean;
 };
 
-export async function requireHousehold(request: Request): Promise<HouseholdContext> {
+export async function requireHousehold(request: Request, options: { allowBootstrap?: boolean } = {}): Promise<HouseholdContext> {
   const runtime = env as unknown as RuntimeConfig;
   const context = createRequestContext(request, request.headers.get("x-request-id") || undefined);
   const config = getObservabilityConfig(runtime);
   const logger = createLogger(context, { level: config.level });
   const started = performance.now();
   try {
-    const household = await resolveHousehold(request);
+    const household = await resolveHousehold(request, options.allowBootstrap !== false);
     logger.debug("auth_success", { operation: "auth.household_lookup", durationMs: performance.now() - started });
     return household;
   } catch (error) {
@@ -50,7 +50,7 @@ export async function requireHousehold(request: Request): Promise<HouseholdConte
   }
 }
 
-async function resolveHousehold(request: Request): Promise<HouseholdContext> {
+async function resolveHousehold(request: Request, allowBootstrap: boolean): Promise<HouseholdContext> {
   const config = env as unknown as RuntimeConfig;
   const { email, local } = resolveTrustedIdentity(request, config);
   const householdHeader = request.headers.get("x-household-id");
@@ -65,7 +65,7 @@ async function resolveHousehold(request: Request): Promise<HouseholdContext> {
   }).from(householdMembers).innerJoin(households, eq(householdMembers.householdId, households.id))
     .where(eq(householdMembers.email, email)).limit(1);
 
-  if (!member) {
+  if (!member && allowBootstrap) {
     if (local) await bootstrapLocalHousehold(); else await bootstrapInitialHousehold(email);
     [member] = await db.select({
       memberId: householdMembers.id,

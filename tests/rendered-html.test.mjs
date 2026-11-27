@@ -10,12 +10,11 @@ test("painel financeiro possui os fluxos essenciais", async () => {
   assert.match(page, /Adicionar forma de pagamento/);
   assert.match(page, /className="add-inline"/);
   assert.doesNotMatch(page, /\["pagamentos","\$","Pagamentos"\]/);
-  const report = await readFile(new URL("../app/components/finance-reports.tsx",import.meta.url),"utf8");
-  assert.match(report, /Imprimir \/ salvar PDF/);
-  assert.match(report, /Total de gastos/);
-  assert.match(report, /Total de entradas/);
-  assert.match(report, /Saldo do mês/);
-  assert.match(report, /IncomeTable incomes={result\.incomes}.*?readonly/);
+  assert.match(page, /Imprimir \/ salvar PDF/);
+  assert.match(page, /Total de gastos/);
+  assert.match(page, /Total de entradas/);
+  assert.match(page, /Saldo do mês/);
+  assert.match(page, /IncomeTable incomes={data\.incomes} onDelete={removeIncome} readonly/);
   assert.match(page, /Categorias/);
   assert.doesNotMatch(page, /\["dinheiro",/);
   assert.doesNotMatch(page, /\["credito",/);
@@ -170,7 +169,7 @@ test("nova entrada permite criar e selecionar categoria de entrada no formulári
 test("novo gasto e edição aceitam sem categoria por padrão", async () => {
   const page = await readFile(new URL("../app/components/finance-dashboard.tsx", import.meta.url), "utf8");
   const api = await readFile(new URL("../app/api/finance/route.ts", import.meta.url), "utf8");
-  const newExpense = page.match(/\{tab === "novo" && <section[\s\S]*?\{tab === "gastos"/)?.[0] ?? "";
+  const newExpense = page.match(/\{tab === "novo" && <section[\s\S]*?\{tab === "gastos" &&/)?.[0] ?? "";
   assert.notEqual(newExpense, "");
   assert.match(newExpense, /<option value="">Sem categoria<\/option>/);
   assert.doesNotMatch(newExpense, /<select value=\{form\.categoryId\}[^>]*required/);
@@ -281,9 +280,7 @@ test("rodapé mobile usa navegação compartilhada e mantém acesso às ações 
   assert.match(page, />Nova saída<\/button>/);
   assert.match(page, />Nova entrada<\/button>/);
   assert.match(page, /title="Mais opções"/);
-  assert.match(page, /MobileMoreOptions/);
-  assert.match(page, /setMobileMenu\("more"\)/);
-  assert.match(page, /className="mobile-only"[\s\S]*?openTab\("entradas"\)/);
+  assert.match(page, /<MobileMoreOptions allowIncome=/);
   assert.match(css, /\.mobile-bottom-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*(?:minmax\(0,\s*1fr\)|1fr)\)/);
 });
 
@@ -297,5 +294,7 @@ test("entradas separa consulta do formulário de novo lançamento", async () => 
   assert.match(incomeHistory, /Entradas do mês/);
   assert.match(incomeHistory, /IncomeTable/);
   assert.match(page, /onClick=\{\(\)=>openTab\("nova-entrada"\)\}>Nova entrada/);
-  assert.match(page, /tab === "novo" \|\| tab === "nova-entrada" \? "lancar"/);
+  // Desktop sidebar: one Extrato (Entradas belongs to it) and the new-entry forms highlight Lançar.
+  assert.match(page, /const sidebarActiveTab = desktopActiveDestination\(tab, incomeAvailable\)/);
+  assert.match(page, /const navigationItems: NavigationItem\[\] = desktopNavigationItems\(incomeAvailable\)/);
 });

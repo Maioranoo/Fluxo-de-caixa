@@ -1,0 +1,32 @@
+@media screen and (max-width:800px){
+  .report-donut strong{white-space:normal;overflow-wrap:anywhere;line-height:17px}
+  .report-donut [role=button]{touch-action:manipulation}
+  .report-donut [role=button]:focus-visible{outline:none}
+  .report-donut-segment:focus-within .report-donut-outline{stroke:var(--ink);stroke-width:26;stroke-dasharray:3 2}
+  .report-donut-segment[data-selected] .report-donut-outline{stroke-width:24}
+  .report-donut-segment[data-selected]:focus-within .report-donut-outline{stroke-width:26}
+  .report-category-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid var(--ink);border-radius:50%;vertical-align:baseline}
+  .report-category-legend .report-category-amount{min-width:0;max-width:100%}
+  .report-category-amount strong{overflow-wrap:anywhere}
+  .report-other-symbol{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--ink);border-radius:8px;background:var(--line);color:var(--ink)}
+  .report-others-toggle .report-category-name>small{display:block;margin-top:3px;font-size:12px;color:var(--muted);font-weight:400}
+  .report-others-list{display:grid;gap:2px;margin:4px 0 0;padding:0 0 0 12px;border-left:1px solid var(--line);list-style:none}
+  .report-others-list[hidden]{display:none}
+  .report-rounding-note{margin:12px 0 0;color:var(--muted);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+  .report-chart-legend dd{max-width:100%;overflow-wrap:anywhere}
+  .report-mobile-details summary{overflow-wrap:anywhere}
+  .report-category-distribution .report-mobile-empty{padding-top:12px}
+  @media(max-width:420px){
+    .report-category-legend button[data-wide-value]{grid-template-columns:28px minmax(0,1fr);gap:4px 8px}
+    .report-category-legend button[data-wide-value]>.report-category-amount{grid-column:2;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;text-align:left}
+  }
+  @media(max-width:359px){
+    .report-category-legend button{grid-template-columns:28px minmax(0,1fr);gap:4px 8px;padding:10px 0;min-height:64px}
+    .report-category-legend button>.report-category-amount{grid-column:2;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;text-align:left}
+    .report-category-legend .report-category-amount strong{font-size:13px}
+    .report-others-toggle>svg{grid-column:2}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .mobile-finance-report *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+}

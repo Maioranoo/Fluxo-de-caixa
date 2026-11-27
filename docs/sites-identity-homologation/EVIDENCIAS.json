@@ -1,0 +1,9 @@
+{
+  "scope": "isolated-sites-identity-homologation",
+  "remoteResourcesCreated": false,
+  "remoteRequestsExecuted": false,
+  "edgeTrustVerified": false,
+  "productionDeployBlocked": true,
+  "remoteCases": [],
+  "result": "not-executed"
+}

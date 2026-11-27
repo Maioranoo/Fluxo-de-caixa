@@ -1,0 +1,79 @@
+.mobile-administration { display: none; }
+
+@media screen and (max-width:800px) {
+  .app-shell[data-admin-view] main { padding:16px 24px calc(112px + env(safe-area-inset-bottom)); font-family:"Family Summary Inter",Inter,sans-serif; }
+  .app-shell[data-admin-view] main > .app-header, .app-shell[data-admin-view] .admin-desktop { display:none; }
+  .app-shell .mobile-administration { display:grid; gap:28px; min-width:0; }
+  .mobile-administration > section { min-width:0; padding:0; border:0; background:transparent; }
+  .app-shell .admin-mobile-header h1 { margin:16px 0 4px; font-size:28px; line-height:34px; letter-spacing:-.025em; }
+  .app-shell .admin-mobile-header p { margin:0; color:var(--muted); font-size:13px; line-height:20px; }
+  .app-shell .admin-mobile-back { display:flex; gap:4px; align-items:center; min-height:44px; padding:0; border:0; background:transparent; color:var(--green); font:700 14px/20px "Family Summary Inter",Inter,sans-serif; }
+  .app-shell .mobile-administration h2 { margin:0 0 12px; font-size:18px; line-height:24px; letter-spacing:-.015em; }
+  .app-shell .mobile-administration h3 { margin:0; color:var(--ink); font-size:14px; line-height:20px; overflow-wrap:anywhere; }
+  .app-shell .mobile-administration .admin-active-family { display:flex; align-items:center; gap:16px; margin:0; padding:20px 16px; border:0; border-radius:20px; background:var(--paper); }
+  .app-shell .admin-active-family > div { min-width:0; }
+  .app-shell .admin-active-family h2 { margin:4px 0; overflow-wrap:anywhere; }
+  .app-shell .admin-active-family small, .app-shell .admin-active-family p { margin:0; color:var(--muted); font-size:12px; line-height:18px; }
+  .app-shell .admin-mobile-avatar { display:grid; flex:none; place-items:center; width:44px; height:44px; border-radius:14px; color:var(--green); background:var(--green-soft); font-size:18px; line-height:24px; font-weight:700; }
+  .app-shell .admin-active-family > .admin-mobile-avatar { width:56px; height:56px; border-radius:50%; }
+  .app-shell .admin-mobile-family-select, .app-shell .admin-mobile-form label, .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) label { display:grid; gap:8px; min-width:0; color:var(--muted); font:400 12px/18px "Family Summary Inter",Inter,sans-serif; }
+  .app-shell .admin-mobile-help { margin:0; display:flex; align-items:flex-start; gap:8px; color:var(--muted); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+  .admin-mobile-help > svg { flex:none; margin-top:1px; }
+  .app-shell .admin-mobile-member-list, .app-shell .admin-mobile-family-list { display:grid; gap:12px; margin-top:16px; }
+  .app-shell .admin-mobile-member { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:12px; padding:16px; border-radius:20px; background:var(--paper); }
+  .app-shell .admin-mobile-member-copy { min-width:0; }
+  .app-shell .admin-mobile-member p { margin:4px 0; color:var(--muted); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+  .app-shell .admin-mobile-member small { color:var(--muted); font-size:11px; line-height:16px; }
+  .app-shell .admin-mobile-member-actions { grid-column:2; display:flex; gap:8px; justify-content:flex-end; }
+  .app-shell .admin-mobile-member-actions button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:12px; color:var(--green); background:var(--canvas); }
+  .app-shell .admin-mobile-member-actions .admin-mobile-danger { color:var(--red); }
+  .app-shell .admin-mobile-family { min-width:0; padding:16px; border:1px solid transparent; border-radius:20px; background:var(--paper); }
+  .app-shell .admin-mobile-family[data-active] { border-color:var(--green); }
+  .app-shell .admin-mobile-family-heading { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .app-shell .admin-mobile-family-heading > div { min-width:0; }
+  .app-shell .admin-mobile-active-badge { display:inline-block; margin-top:4px; padding:2px 8px; border-radius:8px; color:var(--green); background:var(--green-soft); font-size:11px; line-height:16px; }
+  .app-shell .mobile-administration .admin-mobile-toggle { position:relative; display:flex; align-items:center; gap:16px; min-width:0; min-height:52px; color:var(--ink); cursor:pointer; }
+  .app-shell .admin-mobile-toggle > span:first-child { flex:1; display:grid; min-width:0; gap:4px; }
+  .app-shell .admin-mobile-toggle b { font-size:14px; line-height:20px; font-weight:700; }
+  .app-shell .admin-mobile-toggle small { color:var(--muted); font-size:12px; line-height:18px; }
+  .app-shell .admin-mobile-toggle input { position:absolute; right:0; width:44px; height:44px; margin:0; opacity:0; cursor:pointer; }
+  .app-shell .admin-mobile-switch { flex:none; width:42px; height:26px; padding:3px; border-radius:20px; background:var(--line); pointer-events:none; }
+  .app-shell .admin-mobile-switch::after { content:""; display:block; width:20px; height:20px; border-radius:50%; background:var(--paper); }
+  .app-shell .admin-mobile-toggle input:checked + .admin-mobile-switch { background:var(--green); }
+  .app-shell .admin-mobile-toggle input:checked + .admin-mobile-switch::after { transform:translateX(16px); }
+  .app-shell .admin-mobile-toggle input:focus-visible + .admin-mobile-switch { outline:2px solid var(--green); outline-offset:3px; }
+  .app-shell .admin-mobile-toggle:has(input:disabled) { opacity:.55; cursor:wait; }
+  .app-shell .admin-mobile-disclosure { min-width:0; padding:0; border:0; border-radius:16px; background:var(--paper); }
+  .app-shell .admin-mobile-members > .admin-mobile-disclosure { margin-top:16px; }
+  .app-shell .admin-mobile-disclosure > summary { display:flex; align-items:center; gap:10px; min-height:52px; padding:14px 16px; color:var(--green); font-size:14px; line-height:20px; font-weight:700; list-style:none; cursor:pointer; }
+  .app-shell .admin-mobile-disclosure > summary::-webkit-details-marker { display:none; }
+  .app-shell .admin-mobile-disclosure > summary::after { content:""; margin-left:auto; width:8px; height:8px; border-right:1.7px solid currentColor; border-bottom:1.7px solid currentColor; transform:rotate(45deg); flex:none; }
+  .app-shell .admin-mobile-disclosure[open] > summary::after { transform:rotate(225deg); }
+  .app-shell .admin-mobile-form { display:grid; gap:20px; margin:0; padding:8px 16px 20px; }
+  .app-shell .admin-mobile-form input:not([type=checkbox]), .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) input, .app-shell .admin-mobile-backup input { width:100%; min-width:0; min-height:52px; padding:14px; border:1.5px solid transparent; border-radius:12px; color:var(--ink); background:var(--canvas); font:400 16px/22px "Family Summary Inter",Inter,sans-serif; }
+  .app-shell .admin-mobile-form input:focus-visible, .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) input:focus-visible, .app-shell .admin-mobile-backup input:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  .app-shell .admin-mobile-form fieldset { display:grid; min-width:0; gap:16px; padding:0; margin:0; border:0; }
+  .app-shell .admin-mobile-form legend { margin-bottom:12px; font-size:14px; line-height:20px; font-weight:700; color:var(--ink); }
+  .app-shell .admin-mobile-initial-member { display:grid; gap:16px; min-width:0; padding:16px 0; border-top:1px solid var(--line); }
+  .app-shell .admin-mobile-remove-initial { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:8px; border:0; border-radius:12px; color:var(--red); background:var(--canvas); font:700 13px/20px "Family Summary Inter",Inter,sans-serif; }
+  .app-shell .mobile-administration .primary, .app-shell .mobile-administration .secondary, .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .modal-actions button { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:49px; padding:12px 16px; border:0; border-radius:13px; font:700 14px/20px "Family Summary Inter",Inter,sans-serif; white-space:normal; }
+  .app-shell .mobile-administration .primary, .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .primary { background:#112c25; color:var(--paper); }
+  .app-shell .mobile-administration .secondary { color:var(--green); background:var(--green-soft); }
+  .app-shell .mobile-administration button:focus-visible, .app-shell .mobile-administration summary:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+  .app-shell .mobile-administration button:active, .app-shell .mobile-administration summary:active { filter:brightness(.95); }
+  .app-shell .mobile-administration button:disabled { opacity:.5; cursor:not-allowed; }
+  .app-shell .admin-mobile-backup > .panel { margin:0; padding:8px 16px 20px; border:0; background:transparent; box-shadow:none; }
+  .app-shell .admin-mobile-backup .eyebrow { display:none; }
+  .app-shell .admin-mobile-backup .admin-form { gap:20px; }
+  .app-shell .admin-mobile-backup .admin-form p { margin:0; color:var(--muted); font-size:12px; line-height:18px; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) { width:100%; max-width:480px; max-height:min(var(--admin-editor-height,100dvh),100dvh); padding:24px 24px calc(24px + env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; background:var(--canvas); font-family:"Family Summary Inter",Inter,sans-serif; overflow-y:auto; overscroll-behavior:contain; scroll-padding:24px; }
+  .app-shell[data-admin-view] .modal-backdrop:has(#member-edit-title) { align-items:flex-end; padding:0; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) h2 { font-size:24px; line-height:30px; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .income-form { display:grid; gap:20px; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) input { background:var(--paper); }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .member-edit-help { margin:0; color:var(--muted); font-size:12px; line-height:18px; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .modal-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  .app-shell[data-admin-view] .edit-modal:has(#member-edit-title) .modal-actions .primary { grid-row:1; }
+  .app-shell .admin-mobile-loading > div { height:96px; border-radius:20px; background:var(--paper); }
+  .app-shell .admin-mobile-loading > p { margin:0; color:var(--muted); font-size:13px; line-height:20px; }
+}

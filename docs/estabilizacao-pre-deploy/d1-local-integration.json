@@ -1,0 +1,175 @@
+{
+  "date": "2026-11-14",
+  "runtime": {
+    "miniflare": "5.20260921.0-alpha",
+    "workerd": "1.20260921.1",
+    "drizzle": "0.45.2"
+  },
+  "localOnly": true,
+  "remoteBindings": false,
+  "outboundDenied": true,
+  "scenarios": [
+    {
+      "name": "sequential-retries-and-empty",
+      "result": "passed",
+      "final": {
+        "itemCount": 0,
+        "totalCents": 0
+      }
+    },
+    {
+      "name": "concurrent-same-expense-edit",
+      "result": "passed",
+      "events": [
+        "start:0",
+        "start:1",
+        "end:0",
+        "end:1"
+      ],
+      "peakClientInFlight": 2,
+      "returnedRows": [
+        1,
+        1
+      ],
+      "staleAmounts": [
+        100,
+        100
+      ],
+      "winner": 350,
+      "final": {
+        "itemCount": 3,
+        "totalCents": 850
+      }
+    },
+    {
+      "name": "concurrent-different-expense-edit",
+      "result": "passed",
+      "events": [
+        "start:0",
+        "start:1",
+        "end:0",
+        "end:1"
+      ],
+      "peakClientInFlight": 2,
+      "returnedRows": [
+        1,
+        1
+      ],
+      "final": {
+        "itemCount": 3,
+        "totalCents": 700
+      }
+    },
+    {
+      "name": "concurrent-same-expense-delete",
+      "result": "passed",
+      "events": [
+        "start:0",
+        "start:1",
+        "end:0",
+        "end:1"
+      ],
+      "peakClientInFlight": 2,
+      "returnedRows": [
+        1,
+        0
+      ],
+      "final": {
+        "itemCount": 2,
+        "totalCents": 500
+      }
+    },
+    {
+      "name": "concurrent-different-expense-delete",
+      "result": "passed",
+      "events": [
+        "start:0",
+        "start:1",
+        "end:0",
+        "end:1"
+      ],
+      "peakClientInFlight": 2,
+      "returnedRows": [
+        1,
+        1
+      ],
+      "final": {
+        "itemCount": 1,
+        "totalCents": 300
+      }
+    },
+    {
+      "name": "concurrent-edit-delete",
+      "result": "passed",
+      "events": [
+        "start:0",
+        "start:1",
+        "end:0",
+        "end:1"
+      ],
+      "peakClientInFlight": 2,
+      "returnedRows": [
+        1,
+        1
+      ],
+      "final": {
+        "itemCount": 2,
+        "totalCents": 500
+      }
+    },
+    {
+      "name": "family-isolation",
+      "result": "passed",
+      "familyA": {
+        "itemCount": 3,
+        "totalCents": 600
+      },
+      "familyB": {
+        "itemCount": 1,
+        "totalCents": 1000
+      }
+    },
+    {
+      "name": "rollback-second-statement-edit",
+      "result": "passed",
+      "failureChain": [
+        "D1_ERROR: fixture injected reconciliation failure: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)",
+        "fixture injected reconciliation failure: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)"
+      ],
+      "snapshotUnchanged": true
+    },
+    {
+      "name": "rollback-second-statement-delete",
+      "result": "passed",
+      "failureChain": [
+        "D1_ERROR: fixture injected reconciliation failure: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)",
+        "fixture injected reconciliation failure: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)"
+      ],
+      "snapshotUnchanged": true
+    },
+    {
+      "name": "rollback-third-statement",
+      "result": "passed",
+      "failureChain": [
+        "D1_ERROR: UNIQUE constraint failed: households.id: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_PRIMARYKEY)",
+        "UNIQUE constraint failed: households.id: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_PRIMARYKEY)"
+      ],
+      "snapshotUnchanged": true
+    }
+  ],
+  "cleanup": true,
+  "result": "aprovado-d1-local",
+  "command": "node scripts/test-d1-local.mjs",
+  "exitCode": 0,
+  "testCounts": {
+    "passed": 10,
+    "failed": 0
+  },
+  "testedSourceHashes": {
+    "app/lib/server/import-batch-totals.ts": "33f9f426162b2c2dcedd7445a610cd9687542641ddae37d61688c1f8f1d9ac7f",
+    "app/api/finance/route.ts": "2179ca6b241afc4f389151d61efb2f91136a8dba85d02474df62f8d5ae16795f",
+    "db/schema.ts": "189bf319f061697aa9795eadaf620576654d4831e0cb50be6ecbe0d077fd369b",
+    "db/index.ts": "725d560e5f96c3d12a666011039786b05b9c861760ad881f9b82d0b9568b9e32"
+  },
+  "disposableStorageRemoved": true
+}

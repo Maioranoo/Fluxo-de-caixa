@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [file, ...extra] = process.argv.slice(2);
@@ -23,7 +24,8 @@ process.stdin.on("data", function receive(chunk) {
   }
 });
 async function verify() {
-  const scratchRoot = path.join(root, "outputs", "backup-verification");
+  // Workerd creates nested temporary paths; deep worktree paths exceed Windows limits (same as test-backup-local.mjs).
+  const scratchRoot = path.join(tmpdir(), "ffbk-verify");
   fs.mkdirSync(scratchRoot, { recursive: true });
   const scratch = fs.mkdtempSync(path.join(scratchRoot, "disposable-"));
   const env = {

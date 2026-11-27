@@ -1,0 +1,202 @@
+{
+  "checks": [
+    "somente-despesas: validação tem severidade explícita",
+    "somente-despesas: editor mantém foco e protege fechamento por X, Cancelar, Escape e fundo",
+    "somente-despesas: rádios proporcionais e histórico com pagamento legível",
+    "somente-despesas: editor de prévia, seleção e confirmação persistente",
+    "somente-despesas: erro HTTP não afirma sucesso e preserva prévia",
+    "somente-despesas: resposta incompleta não confirma importação",
+    "somente-despesas: administração usa confirmação e editor protegidos",
+    "receitas-e-despesas: validação tem severidade explícita",
+    "receitas-e-despesas: editor mantém foco e protege fechamento por X, Cancelar, Escape e fundo",
+    "receitas-e-despesas: rádios proporcionais e histórico com pagamento legível",
+    "receitas-e-despesas: editor de prévia, seleção e confirmação persistente",
+    "receitas-e-despesas: erro HTTP não afirma sucesso e preserva prévia",
+    "receitas-e-despesas: resposta incompleta não confirma importação",
+    "receitas-e-despesas: formulário e diálogo de entrada",
+    "receitas-e-despesas: administração usa confirmação e editor protegidos",
+    "somente-despesas: confirmação resiste a erro posterior na consulta",
+    "somente-despesas: desktop conserva cabeçalho, controles e editor"
+  ],
+  "entries": [
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/01-validacao.png",
+      "title": "Validação como erro, sem check de sucesso",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/02-protecao-editor.png",
+      "title": "Confirmação de descarte com foco em continuar",
+      "position": "atual",
+      "note": "",
+      "scrollY": 596,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/03-importacao-controles.png",
+      "title": "Controles proporcionais com alvos de toque",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/04-historico.png",
+      "title": "Forma de pagamento legível no histórico",
+      "position": "atual",
+      "note": "",
+      "scrollY": 902,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "somente-despesas",
+      "profile": "membro",
+      "file": "somente-despesas/05-importacao-confirmada.png",
+      "title": "Confirmação após resposta e refresh do dashboard",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/01-validacao.png",
+      "title": "Validação como erro, sem check de sucesso",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/02-protecao-editor.png",
+      "title": "Confirmação de descarte com foco em continuar",
+      "position": "atual",
+      "note": "",
+      "scrollY": 596,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": true
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/03-importacao-controles.png",
+      "title": "Controles proporcionais com alvos de toque",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/04-historico.png",
+      "title": "Forma de pagamento legível no histórico",
+      "position": "atual",
+      "note": "",
+      "scrollY": 902,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/05-importacao-confirmada.png",
+      "title": "Confirmação após resposta e refresh do dashboard",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BODY",
+      "dialog": false
+    },
+    {
+      "mode": "receitas-e-despesas",
+      "profile": "membro",
+      "file": "receitas-e-despesas/06-nova-entrada.png",
+      "title": "Formulário com uma hierarquia de títulos",
+      "position": "atual",
+      "note": "",
+      "scrollY": 0,
+      "scrollWidth": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "activeElement": "BUTTON",
+      "dialog": false
+    }
+  ],
+  "consoleErrors": [],
+  "nativeDialogs": [],
+  "functionalFilesUnchanged": true
+}

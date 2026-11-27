@@ -1,12 +1,15 @@
+import type { CategoryAppearance } from "./category-appearance";
+
 export type CategoryKind = "expense" | "income";
 export type CategoryFilter = "all" | CategoryKind;
-export type Category = { id: number; name: string; kind: CategoryKind; icon?: string | null; color?: string | null };
-export type Member = { id: number; name: string; email: string; role: string };
+export type Category = { id: number; name: string; kind: CategoryKind } & CategoryAppearance;
+/** `email` is sent only to administrators; other members receive name and role only (privacy). */
+export type Member = { id: number; name: string; email?: string; role: string };
 export type Payment = { id: number; key: string; name: string; isCard: boolean };
 export type Expense = { id: number; installmentGroupId?: string | null; amountCents: number; description: string | null; categoryId: number | null; category: string | null; paymentMethod: string | null; person: string | null; occurredAt: string | null; referenceMonth: string | null; importBatchId: number | null };
 export type Income = { id: number; amountCents: number; description: string; categoryId: number | null; category: string | null; person: string; occurredAt: string };
 export type Household = { id: number; name: string; allowIncome: boolean };
-export type FinanceData = { categories: Category[]; expenses: Expense[]; incomes: Income[]; members: Member[]; payments: Payment[]; households: Household[]; household: Household | null; currentMember: string; isAdmin: boolean };
+export type FinanceData = { categories: Category[]; expenses: Expense[]; incomes: Income[]; members: Member[]; payments: Payment[]; households: Household[]; household: Household | null; currentMember: string; isAdmin: boolean; viewerKey?: string };
 export type HouseholdSelection = { selectedId: string; requestedId: string };
 
 /** Explicit metadata wins, including false; only orphan legacy keys need a fallback. */

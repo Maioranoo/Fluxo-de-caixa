@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: D1 adapter: repeated edits/deletions and empty batch totals
+ok 1 - D1 adapter: repeated edits/deletions and empty batch totals
+  ---
+  duration_ms: 2971.7079
+  type: 'test'
+  ...
+# Subtest: D1 adapter: concurrent edits after both readers saw the same old value
+ok 2 - D1 adapter: concurrent edits after both readers saw the same old value
+  ---
+  duration_ms: 1062.5797
+  type: 'test'
+  ...
+# Subtest: D1 adapter: concurrent edits to different imported items
+ok 3 - D1 adapter: concurrent edits to different imported items
+  ---
+  duration_ms: 857.3749
+  type: 'test'
+  ...
+# Subtest: D1 adapter: concurrent repeated deletion of the same item
+ok 4 - D1 adapter: concurrent repeated deletion of the same item
+  ---
+  duration_ms: 853.0915
+  type: 'test'
+  ...
+# Subtest: D1 adapter: concurrent deletions of different items
+ok 5 - D1 adapter: concurrent deletions of different items
+  ---
+  duration_ms: 795.9337
+  type: 'test'
+  ...
+# Subtest: D1 adapter: edit and delete the same imported item concurrently
+ok 6 - D1 adapter: edit and delete the same imported item concurrently
+  ---
+  duration_ms: 881.7176
+  type: 'test'
+  ...
+# Subtest: D1 adapter: forged family/item/batch combinations cannot alter another family
+ok 7 - D1 adapter: forged family/item/batch combinations cannot alter another family
+  ---
+  duration_ms: 1664.6087
+  type: 'test'
+  ...
+# Subtest: D1 adapter: rollback when reconciliation fails after edit
+ok 8 - D1 adapter: rollback when reconciliation fails after edit
+  ---
+  duration_ms: 962.0119
+  type: 'test'
+  ...
+# Subtest: D1 adapter: rollback when reconciliation fails after delete
+ok 9 - D1 adapter: rollback when reconciliation fails after delete
+  ---
+  duration_ms: 949.0528
+  type: 'test'
+  ...
+# Subtest: D1 adapter: later constraint failure rolls back expense AND reconciled metadata
+ok 10 - D1 adapter: later constraint failure rolls back expense AND reconciled metadata
+  ---
+  duration_ms: 961.4664
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13468.7227
