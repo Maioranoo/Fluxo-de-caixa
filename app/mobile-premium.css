@@ -26,6 +26,8 @@
   .mobile-wallet-context span { color: var(--mobile-muted); font-size: 12px; }
   .app-shell .app-header { display: grid; gap: 14px; margin: 0 0 24px; }
   .app-shell h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  /* Route headings receive focus for screen readers without a control outline. */
+  .app-shell h1[tabindex="-1"]:focus { outline: none; }
   .app-shell .month-trigger {
     min-width: 0;
     width: fit-content;
@@ -208,7 +210,7 @@
     background: var(--paper);
     box-shadow: none;
   }
-  .app-shell .mobile-bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 4px 2px; border: 0; border-radius: 0; gap: 1px; color: var(--muted); background: transparent; font: 400 11px/14px "Family Summary Inter", Inter, sans-serif; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; transition: color var(--fast); }
+  .app-shell .mobile-bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 60px; padding: 10px 2px; border: 0; border-radius: 0; gap: 1px; color: var(--muted); background: transparent; font: 400 11px/14px "Family Summary Inter", Inter, sans-serif; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; transition: color var(--fast); }
   .app-shell .mobile-bottom-nav button.active { color: var(--ink); background: transparent; }
   .app-shell .mobile-bottom-nav button.active svg { color: var(--green); }
   .app-shell .mobile-bottom-nav button:hover { background: transparent; }
