@@ -34,7 +34,13 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteUrl}/` },
   icons: {
     icon: "/favicon.svg",
-    apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    // Home-screen icon requests may omit the private Site's login cookies.
+    // Keep this image public; the financial app retains its existing access policy.
+    apple: {
+      url: "https://raw.githubusercontent.com/Maioranoo/Fluxo-de-caixa/e7d485f2b0d95af1f817c1cdc0023d7f7b629bde/public/apple-touch-icon.png",
+      sizes: "180x180",
+      type: "image/png",
+    },
   },
   openGraph: {
     type: "website",
