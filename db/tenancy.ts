@@ -15,6 +15,7 @@ type RuntimeConfig = {
   INITIAL_HOUSEHOLD_NAME?: string;
   INITIAL_HOUSEHOLD_MEMBERS?: string;
   ADMIN_EMAIL?: string;
+  HOUSEHOLD_ADMIN_EMAILS?: string;
   LOCAL_ADMIN_ENABLED?: string;
   NODE_ENV?: string;
   LOG_LEVEL?: string;
@@ -77,7 +78,8 @@ async function resolveHousehold(request: Request, allowBootstrap: boolean): Prom
   }
   if (!member) throw new AccessError("Seu e-mail ainda não foi vinculado a uma família.", 403);
 
-  const isAdmin = local || email === config.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminEmails = (config.HOUSEHOLD_ADMIN_EMAILS ?? "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  const isAdmin = local || adminEmails.includes(email);
   const requestedId = parsePositiveSafeInteger(request.headers.get("x-household-id"));
   if (requestedId && requestedId !== member.householdId) {
     if (!canAccessHousehold(isAdmin, member.householdId, requestedId)) throw new AccessError("Você não tem acesso a esta família.", 403);

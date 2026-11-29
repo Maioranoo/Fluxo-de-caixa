@@ -56,7 +56,6 @@ export function MobileMoreMenu({ isAdmin, households, selectedHousehold, househo
       {onImport && <MenuRow title="Importações" description="Importe e confira planilhas e faturas" icon="expenses" onClick={onImport}/>}
     </section>
     <section className="more-settings-group" aria-labelledby="more-organize-heading"><h3 id="more-organize-heading">Organizar</h3>
-      <MenuRow title="Contas a Pagar e Receber" description="Acompanhe vencimentos, pagamentos e recebimentos" icon="bills" onClick={() => onNavigate("contas")}/>
       <MenuRow title="Categorias" description="Organize a classificação dos lançamentos" icon="categories" onClick={() => onNavigate("categorias")}/>
     </section>
     {isAdmin && <section className="more-settings-group" aria-labelledby="more-admin-heading"><h3 id="more-admin-heading">Administração</h3>

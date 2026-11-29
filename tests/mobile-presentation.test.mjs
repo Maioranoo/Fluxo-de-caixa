@@ -54,6 +54,7 @@ test("mobile menu exposes existing destinations according to income/admin permis
   const unifiedMenu = renderToStaticMarkup(createElement(MobileMoreMenu, { ...props, allowIncome: true }));
   assert.doesNotMatch(unifiedMenu, /Entradas/);
   assert.match(unifiedMenu, /Importações/);
+  assert.doesNotMatch(unifiedMenu, /Contas a Pagar e Receber/);
   const admin = renderToStaticMarkup(createElement(MobileMoreOptions, { ...props, isAdmin: true, households: [{ id: 1, name: "Família sintética", allowIncome: false }] }));
   assert.match(admin, /administrativo/); assert.match(admin, /Selecionar carteira/);
   assert.doesNotMatch(admin, /Entradas/);

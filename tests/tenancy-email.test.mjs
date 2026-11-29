@@ -61,6 +61,29 @@ async function fixture(run, config = {}) {
 
 const request = (email, extra = {}) => new Request("https://painel-financas.maioranoo.chatgpt.site/api/finance", { headers: { ...(email ? { "oai-authenticated-user-email": email } : {}), ...extra } });
 
+test("only the two explicitly authorized emails can administer and switch wallets, regardless of name, family or owner role", async () => {
+  await fixture(async ({tenancy,sqlite}) => {
+    sqlite.exec("INSERT INTO household_members(id,household_id,email,display_name,role) VALUES(303,10,'authorized-a@example.test','João','member'),(404,20,'authorized-b@example.test','Dena','member'),(505,10,'impostor@example.test','João','owner'),(606,20,'old-admin@example.test','Administrator','owner')");
+    for(const email of ['authorized-a@example.test','authorized-b@example.test']) {
+      assert.equal((await tenancy.requireHousehold(request(email))).isAdmin,true);
+      assert.equal((await tenancy.requireHousehold(request(email,{'x-household-id':'10'}))).householdId,10);
+      assert.equal((await tenancy.requireHousehold(request(email,{'x-household-id':'20'}))).householdId,20);
+    }
+    for(const email of ['member@example.test','impostor@example.test','old-admin@example.test']) {
+      const own=await tenancy.requireHousehold(request(email));
+      assert.equal(own.isAdmin,false);
+      await assert.rejects(tenancy.requireHousehold(request(email,{'x-household-id':String(own.householdId===10?20:10)})),{status:403});
+    }
+  },{ADMIN_EMAIL:'old-admin@example.test',HOUSEHOLD_ADMIN_EMAILS:' Authorized-A@example.test, authorized-b@example.test '});
+});
+
+test("missing cross-wallet allowlist denies the legacy administrator access to other wallets", async () => {
+  await fixture(async ({tenancy}) => {
+    assert.equal((await tenancy.requireHousehold(request('member@example.test'))).isAdmin,false);
+    await assert.rejects(tenancy.requireHousehold(request('member@example.test',{'x-household-id':'20'})),{status:403});
+  },{ADMIN_EMAIL:'member@example.test'});
+});
+
 test("email identifies the existing member and never reads or updates legacy userId", async () => {
   await fixture(async ({ tenancy, sqlite }) => {
     const before = sqlite.prepare("SELECT * FROM household_members ORDER BY id").all();
@@ -131,5 +154,5 @@ test("bootstrap only provisions explicitly configured founders; existing IDs rem
     assert.equal((await tenancy.requireHousehold(request("founder@example.test", { "x-household-id": "20" }))).householdId, 20);
     assert.equal(sqlite.prepare("SELECT user_id FROM household_members WHERE id=101").get().user_id, "legacy-a");
     assert.equal(sqlite.prepare("SELECT count(*) AS n FROM household_members WHERE household_id=?").get(founder.householdId).n, 2);
-  }, { ADMIN_EMAIL: "founder@example.test", INITIAL_HOUSEHOLD_MEMBERS: "Founder|founder@example.test,Father|father@example.test" });
+  }, { ADMIN_EMAIL: "founder@example.test", HOUSEHOLD_ADMIN_EMAILS: "founder@example.test", INITIAL_HOUSEHOLD_MEMBERS: "Founder|founder@example.test,Father|father@example.test" });
 });

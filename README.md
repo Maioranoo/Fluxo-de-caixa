@@ -135,6 +135,7 @@ A interface adapta a navegação, os formulários, os indicadores e as tabelas p
 - Operações de escrita validam a origem da solicitação.
 - O painel administrativo exige uma conta autorizada.
 - Integrantes só acessam a família à qual estão vinculados.
+- Somente os e-mails autenticados na lista de runtime `HOUSEHOLD_ADMIN_EMAILS` (separados por vírgula) podem administrar e acessar outras carteiras, em qualquer dispositivo. Sem essa lista, nenhum usuário de produção tem acesso global. `ADMIN_EMAIL` permanece apenas para o papel inicial no cadastro; nomes, família e papel `owner` não concedem acesso global.
 - Valores, datas, categorias, pessoas e formas de pagamento são validados no servidor.
 
 ### Proteções e configuração de segurança

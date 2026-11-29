@@ -1,4 +1,5 @@
 "use client";
+import { followDialogViewport } from "../lib/mobile-dialog-viewport";
 
 import "./budget-workspace.css";
 
@@ -40,10 +41,10 @@ export function BudgetDialogSupport({titleId}:{titleId:string}) {
     const dialog=document.getElementById(titleId)?.closest<HTMLElement>("[role=dialog]"),backdrop=dialog?.closest(".modal-backdrop"),overflow=document.body.style.overflow;
     const background=[...document.body.children].filter((node):node is HTMLElement=>node instanceof HTMLElement&&node!==backdrop).map(node=>({node,inert:node.inert}));
     background.forEach(({node})=>{node.inert=true;});document.body.style.overflow="hidden";
-    const resize=()=>dialog?.style.setProperty("--budget-dialog-height",`${window.visualViewport?.height??innerHeight}px`);
+    const stopViewport=dialog&&backdrop instanceof HTMLElement?followDialogViewport(dialog,backdrop):()=>{};
     const focus=(event:FocusEvent)=>{if(event.target instanceof HTMLElement&&event.target.matches("input,select"))requestAnimationFrame(()=>(event.target as HTMLElement).scrollIntoView({block:"nearest"}));};
-    resize();window.visualViewport?.addEventListener("resize",resize);dialog?.addEventListener("focusin",focus);
-    return()=>{background.forEach(({node,inert})=>{node.inert=inert;});document.body.style.overflow=overflow;window.visualViewport?.removeEventListener("resize",resize);dialog?.removeEventListener("focusin",focus);requestAnimationFrame(()=>{if(previousFocus?.isConnected&&previousFocus.getClientRects().length)previousFocus.focus({preventScroll:true});});};
+    dialog?.addEventListener("focusin",focus);
+    return()=>{background.forEach(({node,inert})=>{node.inert=inert;});document.body.style.overflow=overflow;stopViewport();dialog?.removeEventListener("focusin",focus);requestAnimationFrame(()=>{if(previousFocus?.isConnected&&previousFocus.getClientRects().length)previousFocus.focus({preventScroll:true});});};
   },[titleId]);
   return null;
 }

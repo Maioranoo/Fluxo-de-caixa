@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { followDialogViewport } from '../app/lib/mobile-dialog-viewport.ts';
+
+test('keyboard resize and pan keep the dialog inside the visible viewport and reveal the focused field', () => {
+  const viewport = new EventTarget();
+  Object.assign(viewport, {height:800,offsetTop:0});
+  const media = new EventTarget(); media.matches=true;
+  const style=()=>({height:'',top:'',bottom:'',setProperty(key,value){this[key]=value;},removeProperty(key){delete this[key];}});
+  const backdrop={style:style()};
+  let revealed=0;
+  const field={scrollIntoView(){revealed++;}};
+  const dialog={style:style(),contains:node=>node===field};
+  const browser={visualViewport:viewport,innerHeight:800,matchMedia:()=>media,requestAnimationFrame:fn=>{fn();return 1;},cancelAnimationFrame(){}};
+  const cleanup=followDialogViewport(dialog,backdrop,browser,()=>field);
+  assert.equal(backdrop.style.height,'800px');
+  viewport.height=320;viewport.offsetTop=64;
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(backdrop.style.height,'320px');
+  assert.equal(backdrop.style.top,'64px');
+  assert.equal(backdrop.style.bottom,'auto');
+  assert.equal(dialog.style['--budget-dialog-height'],'320px');
+  assert.ok(revealed>=2);
+  viewport.offsetTop=90;viewport.dispatchEvent(new Event('scroll'));
+  assert.equal(backdrop.style.top,'90px');
+  cleanup();
+  assert.equal(backdrop.style.height,'');
+  const count=revealed;viewport.dispatchEvent(new Event('resize'));
+  assert.equal(revealed,count);
+});
