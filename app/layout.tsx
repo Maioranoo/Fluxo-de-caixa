@@ -32,7 +32,10 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: `${siteUrl}/` },
-  icons: { icon: "/favicon.svg" },
+  icons: {
+    icon: "/favicon.svg",
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
   openGraph: {
     type: "website",
     locale: "pt_BR",
